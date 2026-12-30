@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.BackdropBehavior
@@ -24,7 +25,6 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import java.time.Instant
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,6 +38,12 @@ class BackgroundService(
 	companion object {
 		val SLIDESHOW_DURATION = 30.seconds
 		val TRANSITION_DURATION = 800.milliseconds
+
+		// KinoLel (Lel 30.12.2026: Startseite friert beim Stöbern kurz ein): Hintergrund erst laden, wenn der Fokus kurz ruht,
+		// und in 720p statt im Original (oft 4K = 33 MB Speicher je Bild; er ist abgedunkelt/weichgezeichnet, man sieht keinen Unterschied)
+		private val RUHE = 350.milliseconds
+		private const val BREITE = 1280
+		private const val HOEHE = 720
 	}
 
 	// Async
@@ -47,7 +53,8 @@ class BackgroundService(
 	private var lastBackgroundTimerUpdate = 0L
 
 	// Current background data
-	private var _backgrounds = emptyList<ImageBitmap>()
+	private var _backgrounds = emptyList<String>()
+	private var _backgroundCleared = true
 	private var _currentIndex = 0
 	private var _currentBackground = MutableStateFlow<ImageBitmap?>(null)
 	private var _blurBackground = MutableStateFlow(false)
@@ -71,7 +78,7 @@ class BackgroundService(
 
 		// Get all backdrop urls
 		val backdropUrls = (baseItem.itemBackdropImages + baseItem.parentBackdropImages)
-			.map { it.getUrl(api) }
+			.map { it.getUrl(api, fillWidth = BREITE, fillHeight = HOEHE) }
 			.toSet()
 
 		loadBackgrounds(backdropUrls)
@@ -109,31 +116,43 @@ class BackgroundService(
 		// Re-enable backgrounds if disabled
 		_enabled.value = true
 
+		// KinoLel: gleicher Hintergrund (z. B. Folgen derselben Serie) -> nichts neu laden
+		val urls = backdropUrls.toList()
+		if (!_backgroundCleared && urls == _backgrounds) return
+
 		// Cancel current loading job
 		loadBackgroundsJob?.cancel()
-		loadBackgroundsJob = scope.launch(Dispatchers.IO) {
-			_backgrounds = backdropUrls.mapNotNull { url ->
-				imageLoader.execute(
-					request = ImageRequest.Builder(context).data(url).build()
-				).image?.toBitmap()?.asImageBitmap()
-			}
+		updateBackgroundTimerJob?.cancel()
+		_backgrounds = urls
+		_backgroundCleared = false
+		_currentIndex = 0
 
-			// Go to first background
-			_currentIndex = 0
+		loadBackgroundsJob = scope.launch {
+			delay(RUHE)
 			update()
 		}
 	}
 
+	/** KinoLel: nur das gerade gezeigte Bild laden, weitere erst, wenn sie an der Reihe sind (Diashow alle 30 s) */
+	private suspend fun load(url: String): ImageBitmap? = withContext(Dispatchers.IO) {
+		imageLoader.execute(
+			request = ImageRequest.Builder(context)
+				.data(url)
+				.size(BREITE, HOEHE)
+				.build()
+		).image?.toBitmap()?.apply { prepareToDraw() }?.asImageBitmap()
+	}
+
 	fun clearBackgrounds() {
 		loadBackgroundsJob?.cancel()
+		updateBackgroundTimerJob?.cancel()
 
 		// Re-enable backgrounds if disabled
 		_enabled.value = true
 
-		if (_backgrounds.isEmpty()) return
-
 		_backgrounds = emptyList()
-		update()
+		_backgroundCleared = true
+		_currentBackground.value = null
 	}
 
 	/**
@@ -143,31 +162,28 @@ class BackgroundService(
 		_enabled.value = false
 	}
 
-	internal fun update() {
-		val now = Instant.now().toEpochMilli()
-		if (lastBackgroundTimerUpdate > now - TRANSITION_DURATION.inWholeMilliseconds)
-			return setTimer((lastBackgroundTimerUpdate - now).milliseconds + TRANSITION_DURATION, false)
-
-		lastBackgroundTimerUpdate = now
-
+	private suspend fun update() {
 		// Get next background to show
 		if (_currentIndex >= _backgrounds.size) _currentIndex = 0
+		val background = _backgrounds.getOrNull(_currentIndex)?.let { url -> load(url) }
+
+		// Let a running transition finish first
+		val rest = lastBackgroundTimerUpdate + TRANSITION_DURATION.inWholeMilliseconds - Instant.now().toEpochMilli()
+		if (rest > 0) delay(rest.milliseconds)
+		lastBackgroundTimerUpdate = Instant.now().toEpochMilli()
 
 		// Set background
-		_currentBackground.value = _backgrounds.getOrNull(_currentIndex)
+		_currentBackground.value = background
 
 		// Set timer for next background
 		if (_backgrounds.size > 1) setTimer()
-		else updateBackgroundTimerJob?.cancel()
 	}
 
-	private fun setTimer(updateDelay: Duration = SLIDESHOW_DURATION, increaseIndex: Boolean = true) {
+	private fun setTimer() {
 		updateBackgroundTimerJob?.cancel()
 		updateBackgroundTimerJob = scope.launch {
-			delay(updateDelay)
-
-			if (increaseIndex) _currentIndex++
-
+			delay(SLIDESHOW_DURATION)
+			_currentIndex++
 			update()
 		}
 	}
