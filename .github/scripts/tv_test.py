@@ -493,6 +493,44 @@ def test_server(apps_json):
 
 # --- Ablauf -------------------------------------------------------------------------------------------------------
 
+def suche_lesbar():
+    """Suchfeld öffnen, tippen und den Text im Bild (nicht nur im Seitenbaum) suchen: helle Schrift im fokussierten Feld."""
+    from PIL import Image
+    for _ in range(8):
+        if fokus() in ("Startseite", "Suche", "Wünsche"):
+            break
+        taste("DPAD_UP")
+    reihe = ["Startseite", "Suche", "Wünsche"]
+    for _ in range(6):
+        f = fokus()
+        if f == "Suche":
+            break
+        taste("DPAD_LEFT" if f in reihe and reihe.index(f) > 1 else "DPAD_RIGHT")
+    taste("DPAD_CENTER", pause=3)
+    adb("shell", "input", "text", "Kinolel")
+    time.sleep(2)
+    xml = ui()
+    feld = next((k for k in KNOTEN.findall(xml) if 'android.widget.EditText' in k and ' focused="true"' in k), None)
+    bild("03b-suche")
+    b = feld and re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', feld)
+    if not b:
+        merke("Suche: Eingabefeld mit Fokus", False, fokus_roh(xml))
+    else:
+        x0, y0, x1, y1 = map(int, b.groups())
+        datei = os.path.join(AUS, "03b-suche-feld.png")
+        # Rahmen (Lavendel) und Lupe weglassen, nur das Innere: heller Text = alle drei Farbanteile hoch
+        innen = Image.open(os.path.join(AUS, "03b-suche.png")).convert("RGB").crop((x0 + 100, y0 + 8, x1 - 30, y1 - 8))
+        innen.save(datei)
+        hell = sum(1 for p in innen.getdata() if min(p) > 200)
+        merke("Suche: getippter Text im Bild lesbar", "Kinolel" in feld and hell > 150, f"{hell} helle Bildpunkte")
+    taste("BACK", pause=1.5)
+    if fokus() not in ("Startseite", "Suche", "Wünsche") and "android.widget.EditText" in ui():
+        taste("BACK", pause=1.5)
+    app_stopp()
+    app_start()
+    warte_auf(enthaelt("Weiter ansehen", "Als Nächstes", "Medienbibliotheken"), 60)
+
+
 def main():
     adb("wait-for-device")
     log("Gerät: " + adb("shell", "getprop", "ro.product.model").strip() + ", Android "
@@ -582,6 +620,9 @@ def main():
         bild(name)
         merke(f"Kopfleiste: {ziel} (QR-Code)", gefunden and xml is not None)
         taste("BACK", pause=2)
+
+    # 3b. Suche: Eingegebenes ist lesbar, solange das Feld den Fokus hat (Lel 30.12.2026: „… zum Teil unsichtbar“)
+    suche_lesbar()
 
     # 4. Detailseite des Testfilms (wie aus der Google-TV-Suche) und Abspielen
     film = api.ruf("GET", f"/Items?userId={api.user}&searchTerm={urllib.parse.quote(TESTFILM)}&includeItemTypes=Movie&recursive=true&limit=5")

@@ -39,8 +39,10 @@ fun SearchTextInput(
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
 
+	// KinoLel (Lel 30.12.2026: Eingegebenes war beim Suchen unsichtbar): Das Feld hat nur einen Rahmen, keine Füllung in der
+	// Fokusfarbe. onInputFocused (fast schwarz) ist für Text AUF dieser Füllung gedacht und verschwand im dunklen Hintergrund.
 	val color = when {
-		focused -> JellyfinTheme.colorScheme.inputFocused to JellyfinTheme.colorScheme.onInputFocused
+		focused -> JellyfinTheme.colorScheme.inputFocused to JellyfinTheme.colorScheme.onBackground
 		else -> JellyfinTheme.colorScheme.input to JellyfinTheme.colorScheme.onInput
 	}
 
