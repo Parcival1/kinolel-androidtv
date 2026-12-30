@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jellyfin.androidtv.BuildConfig
@@ -29,7 +28,7 @@ import java.net.URL
 
 /**
  * Update-Prüfung wie in der KinoLel-Android-App: bei jedem Start (höchstens einmal pro Minute) die Liste
- * https://kinolel.de/web/kinolel/apps.json lesen (Schlüssel „androidtv“), GitHub nur als Rückfall.
+ * https://kinolel.de/web/kinolel/apps.json lesen (Schlüssel „androidtv“), auch die Datei kommt von kinolel.de.
  * „Später“ fragt erst nach 4 Stunden wieder. „Aktualisieren“ lädt die APK und startet die Installation.
  */
 object Aktualisierung {
@@ -60,7 +59,6 @@ object Aktualisierung {
 
 		val neu = withContext(Dispatchers.IO) {
 			runCatching { ausListe(context) }.onFailure { Timber.w(it, "KinoLel: apps.json nicht lesbar") }.getOrNull()
-				?: runCatching { ausGithub() }.onFailure { Timber.w(it, "KinoLel: GitHub nicht erreichbar") }.getOrNull()
 		}
 		Timber.i("KinoLel: Update-Prüfung – installiert ${BuildConfig.VERSION_NAME}, verfügbar ${neu?.version}")
 
@@ -89,16 +87,6 @@ object Aktualisierung {
 		val eintrag = Json.parseToJsonElement(lese(liste(context))).jsonObject[Marke.APPS_SCHLUESSEL] as? JsonObject ?: return null
 		val version = eintrag["version"]?.jsonPrimitive?.content?.removePrefix("v") ?: return null
 		val apk = eintrag["url"]?.jsonPrimitive?.content ?: return null
-		return NeueVersion(version, apk)
-	}
-
-	private fun ausGithub(): NeueVersion? {
-		val release = Json.parseToJsonElement(lese("https://api.github.com/repos/${Marke.UPDATE_REPO}/releases/latest")).jsonObject
-		val version = release["tag_name"]?.jsonPrimitive?.content?.removePrefix("v") ?: return null
-		val apk = release["assets"]?.jsonArray
-			?.map { it.jsonObject }
-			?.firstOrNull { it["name"]?.jsonPrimitive?.content?.endsWith(".apk") == true }
-			?.get("browser_download_url")?.jsonPrimitive?.content ?: return null
 		return NeueVersion(version, apk)
 	}
 
