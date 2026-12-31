@@ -720,6 +720,89 @@ def pin_test():
     merke("Ohne PIN: App öffnet wie bisher direkt", xml is not None and not any("PIN eingeben" in t for t in texte(xml)))
 
 
+# --- Hörbuch (Lel 31.12.: „Das Wiedergabeinterface für Hörbücher soll genauso aussehen wie bei Musik.“) ------------
+def hoerbuch_test():
+    buch = next(iter((api.ruf("GET", f"/Items?userId={api.user}&includeItemTypes=AudioBook&recursive=true&limit=1") or {}).get("Items", [])), None)
+    if not buch:
+        merke("Hörbuch: Testkonto sieht ein Hörbuch", False)
+        return
+    nr = buch["Id"]
+
+    def stelle_setzen(sekunden):
+        api.ruf("POST", f"/UserItems/{nr}/UserData?userId={api.user}", {"PlaybackPositionTicks": int(sekunden * 1e7), "Played": False})
+
+    def gemerkt():
+        return ((api.ruf("GET", f"/Items/{nr}?userId={api.user}") or {}).get("UserData") or {}).get("PlaybackPositionTicks", 0) / 1e7
+
+    def spielt():
+        s = api.tv_sitzung() or {}
+        return (s.get("NowPlayingItem") or {}).get("Id") == nr
+
+    def stelle():
+        return ((api.tv_sitzung() or {}).get("PlayState") or {}).get("PositionTicks", 0) / 1e7
+
+    def warte(bedingung, sekunden=40):
+        ende = time.time() + sekunden
+        while time.time() < ende:
+            if bedingung():
+                return True
+            time.sleep(2)
+        return False
+
+    def oeffnen():
+        app_start(("--es", "ItemId", nr))
+        warte_auf(enthaelt(buch["Name"]), 40)
+        time.sleep(3)
+        taste("DPAD_CENTER", pause=4)  # Abspielen bzw. Fortsetzen hat den Fokus
+
+    try:
+        stelle_setzen(0)
+        app_stopp()
+        app_start()
+        warte_auf(enthaelt(*STARTSEITE), 60)
+        time.sleep(4)
+        oeffnen()
+        merke("Hörbuch: Wiedergabe gestartet", warte(spielt))
+        xml = ui()
+        bild("18a-hoerbuch-laeuft")
+        t = texte(xml)
+        merke("Hörbuch: Musik-Oberfläche mit Kapitel und „Wiedergabe beenden“",
+              any("Teil 1 /" in x for x in t) and "Wiedergabe beenden" in t and not any("Zufallswiedergabe" in x for x in t), " | ".join(t)[:200])
+        # Knopfreihe: Zurück, Rückwärts, Pause (Fokus), Vorwärts, Vor, Beenden
+        taste("DPAD_RIGHT", mal=2)
+        taste("DPAD_CENTER", mal=2, pause=3)
+        ok = warte(lambda: 600 <= stelle() < 700)
+        merke("Hörbuch: Vor springt kapitelweise, Stelle wird laufend gemeldet", ok, f"{stelle():.0f} s")
+        time.sleep(12)
+        app_stopp()  # wie Fernseher aus
+        time.sleep(3)
+        vorher = gemerkt()
+        merke("Hörbuch: Stelle bleibt, wenn die App hart beendet wird", 600 <= vorher < 750, f"{vorher:.0f} s")
+        warte(lambda: not spielt(), 60)
+        app_start()
+        warte_auf(enthaelt(*STARTSEITE), 60)
+        time.sleep(4)
+        oeffnen()
+        warte(spielt)
+        ok = warte(lambda: stelle() > 550)
+        merke("Hörbuch: Weiterhören an der letzten Stelle", ok, f"{stelle():.0f} s")
+        for name, pause in (("aus der Wiedergabe", False), ("aus der Pause", True)):
+            if pause:
+                oeffnen()
+                warte(spielt)
+                time.sleep(12)
+                taste("DPAD_CENTER", pause=3)
+            taste("DPAD_RIGHT", mal=3)
+            if not pause:
+                bild("18b-hoerbuch-beenden-fokus")
+            taste("DPAD_CENTER", pause=3)
+            weg = warte(lambda: not spielt(), 30)
+            danach = gemerkt()
+            merke(f"Hörbuch: beenden {name}, Stelle bleibt", weg and danach > 550, f"beendet {weg}, Stelle {danach:.0f} s")
+    finally:
+        stelle_setzen(0)
+
+
 def main():
     adb("wait-for-device")
     log("Gerät: " + adb("shell", "getprop", "ro.product.model").strip() + ", Android "
@@ -1205,6 +1288,9 @@ def main():
     # 16. Alle Einstellungsseiten öffnen (Lel 25.10.: „… in den Einstellungen steht irgendwo immer noch ‚Jellyfin‘“)
     seiten = einstellungen_rundgang()
     merke("Einstellungen: Seiten mit der Fernbedienung geöffnet", len(seiten) >= 8, f"{len(seiten)} Seiten")
+
+    # 17a. Hörbuch
+    hoerbuch_test()
 
     # 17. Profil-PIN
     pin_test()
