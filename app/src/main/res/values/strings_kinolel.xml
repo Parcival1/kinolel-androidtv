@@ -6,6 +6,8 @@
     <string name="kinolel_update_jetzt">Update now</string>
     <string name="kinolel_spaeter">Later</string>
     <string name="kinolel_update_laedt">Downloading KinoLel %1$s …</string>
+    <string name="kinolel_update_menge">%1$.1f MB of %2$.1f MB</string>
+    <string name="kinolel_update_menge_ohne">%1$.1f MB downloaded</string>
     <string name="kinolel_update_fehler">The update could not be downloaded.</string>
     <string name="kinolel_update_aktuell">KinoLel is up to date.</string>
     <string name="kinolel_update_keine_verbindung">Can\'t check for updates right now – no connection.</string>

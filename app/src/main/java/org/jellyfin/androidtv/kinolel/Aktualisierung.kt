@@ -12,7 +12,11 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -139,8 +143,24 @@ object Aktualisierung {
 			return
 		}
 
-		Toast.makeText(context, context.inKinoLelSprache.getString(R.string.kinolel_update_laedt, neu.version), Toast.LENGTH_LONG).show()
-		ProcessLifecycleOwner.get().lifecycleScope.launch { installation(context, neu) }
+		// Ladebalken mit „12,3 MB von 28,0 MB“ (Lel 31.12.2026); Abbrechen oder Zurück hält das Laden an
+		val stand = MutableStateFlow(KinoLelFortschritt(0f, ""))
+		val auftrag = ProcessLifecycleOwner.get().lifecycleScope.launch(start = CoroutineStart.LAZY) { installation(context, neu, stand) }
+		val meldung = KinoLelMeldung(
+			titel = context.inKinoLelSprache.getString(R.string.kinolel_update_titel),
+			text = context.inKinoLelSprache.getString(R.string.kinolel_update_laedt, neu.version),
+			kennung = "kinolel.update.laedt",
+			knoepfe = listOf(
+				KinoLelKnopf(context.inKinoLelSprache.getString(R.string.kinolel_abbrechen), haupt = true, kennung = "kinolel.update.abbrechen") {
+					auftrag.cancel()
+				},
+			),
+			beimSchliessen = { auftrag.cancel() },
+			fortschritt = stand,
+		)
+		KinoLelMeldungen.zeigen(meldung)
+		auftrag.invokeOnCompletion { KinoLelMeldungen.schliessen(meldung) }
+		auftrag.start()
 	}
 
 	private fun einstellungenOeffnen(context: Context) {
@@ -161,16 +181,20 @@ object Aktualisierung {
 		}
 	}
 
-	private suspend fun installation(context: Context, neu: NeueVersion) {
+	private suspend fun installation(context: Context, neu: NeueVersion, stand: MutableStateFlow<KinoLelFortschritt>) {
 		val ok = withContext(Dispatchers.IO) {
-			runCatching { uebergeben(context, laden(context, neu)) }
+			runCatching {
+				val datei = laden(context, neu, stand)
+				currentCoroutineContext().ensureActive()
+				uebergeben(context, datei)
+			}
 				.onFailure { Timber.e(it, "KinoLel: Update nicht geladen oder Installation nicht gestartet") }
 				.isSuccess
 		}
 		if (!ok) Toast.makeText(context, context.inKinoLelSprache.getText(R.string.kinolel_update_fehler), Toast.LENGTH_LONG).show()
 	}
 
-	private fun laden(context: Context, neu: NeueVersion): File {
+	private suspend fun laden(context: Context, neu: NeueVersion, stand: MutableStateFlow<KinoLelFortschritt>): File {
 		val ordner = File(context.cacheDir, "aktualisierung").apply { deleteRecursively(); mkdirs() }
 		val datei = File(ordner, "kinolel-tv-${neu.version}.apk")
 		var adresse = neu.apk
@@ -180,10 +204,11 @@ object Aktualisierung {
 			verbindung.instanceFollowRedirects = false
 			verbindung.connectTimeout = 15_000
 			verbindung.readTimeout = 60_000
+			verbindung.setRequestProperty("Accept-Encoding", "identity") // sonst fehlt die Gesamtgröße
 			try {
 				when (verbindung.responseCode) {
 					HttpURLConnection.HTTP_OK -> {
-						verbindung.inputStream.use { ein -> datei.outputStream().use { aus -> ein.copyTo(aus) } }
+						kopieren(context, verbindung, datei, stand)
 						return datei
 					}
 
@@ -195,6 +220,37 @@ object Aktualisierung {
 			}
 		}
 		error("zu viele Umleitungen")
+	}
+
+	private suspend fun kopieren(
+		context: Context,
+		verbindung: HttpURLConnection,
+		datei: File,
+		stand: MutableStateFlow<KinoLelFortschritt>,
+	) {
+		val texte = context.inKinoLelSprache
+		val gesamt = verbindung.getHeaderField("Content-Length")?.toLongOrNull() ?: 0L
+		verbindung.inputStream.use { ein ->
+			datei.outputStream().use { aus ->
+				val puffer = ByteArray(64 * 1024)
+				var gelesen = 0L
+				var gezeigt = -1L
+				while (true) {
+					currentCoroutineContext().ensureActive()
+					val n = ein.read(puffer)
+					if (n < 0) break
+					aus.write(puffer, 0, n)
+					gelesen += n
+					// nur neu zeichnen, wenn sich die Anzeige (0,1 MB) ändert
+					if (gelesen / 100_000 == gezeigt && gelesen != gesamt) continue
+					gezeigt = gelesen / 100_000
+					stand.value = if (gesamt > 0) KinoLelFortschritt(
+						gelesen.toFloat() / gesamt,
+						texte.getString(R.string.kinolel_update_menge, gelesen / 1e6, gesamt / 1e6),
+					) else KinoLelFortschritt(0f, texte.getString(R.string.kinolel_update_menge_ohne, gelesen / 1e6))
+				}
+			}
+		}
 	}
 
 	/** Übergabe an Android: zeigt die übliche Abfrage „Diese App aktualisieren?“. */

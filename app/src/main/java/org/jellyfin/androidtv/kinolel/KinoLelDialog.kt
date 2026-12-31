@@ -3,9 +3,12 @@ package org.jellyfin.androidtv.kinolel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.jellyfin.androidtv.ui.base.Text
@@ -60,6 +64,9 @@ data class KinoLelKnopf(
 	val aktion: () -> Unit = {},
 )
 
+/** Stand eines Ladevorgangs: [anteil] 0..1 für den Balken, [text] z. B. „12,3 MB von 28,0 MB“. */
+data class KinoLelFortschritt(val anteil: Float, val text: String)
+
 data class KinoLelMeldung(
 	val titel: String,
 	val text: String,
@@ -69,6 +76,8 @@ data class KinoLelMeldung(
 	/** Wird aufgerufen, wenn die Meldung mit Zurück geschlossen wird. */
 	val beimSchliessen: () -> Unit = {},
 	val kennung: String = "",
+	/** Ladebalken mit Mengenangabe unter dem Text (z. B. Update). */
+	val fortschritt: StateFlow<KinoLelFortschritt>? = null,
 )
 
 /**
@@ -158,6 +167,7 @@ fun KinoLelDialog(meldung: KinoLelMeldung, schliessen: () -> Unit) {
 					lineHeight = 28.sp,
 				)
 			}
+			meldung.fortschritt?.let { KinoLelLadebalken(it) }
 			Spacer(Modifier.height(26.dp))
 			Row(
 				horizontalArrangement = Arrangement.spacedBy(14.dp, androidx.compose.ui.Alignment.End),
@@ -191,4 +201,26 @@ fun KinoLelDialog(meldung: KinoLelMeldung, schliessen: () -> Unit) {
 			runCatching { hauptFokus.requestFocus() }
 		}
 	}
+}
+
+@Composable
+private fun KinoLelLadebalken(fortschritt: StateFlow<KinoLelFortschritt>) {
+	val stand by fortschritt.collectAsState()
+	Spacer(Modifier.height(18.dp))
+	Box(
+		modifier = Modifier
+			.fillMaxWidth()
+			.height(8.dp)
+			.clip(RoundedCornerShape(4.dp))
+			.background(KinoLelFarben.Lavendel.copy(alpha = .18f)),
+	) {
+		Box(
+			modifier = Modifier
+				.fillMaxHeight()
+				.fillMaxWidth(stand.anteil.coerceIn(0f, 1f))
+				.background(KinoLelFarben.Lavendel),
+		)
+	}
+	Spacer(Modifier.height(10.dp))
+	Text(text = stand.text, color = KinoLelFarben.Text, fontSize = 18.sp)
 }

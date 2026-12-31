@@ -6,6 +6,8 @@
     <string name="kinolel_update_jetzt">Jetzt aktualisieren</string>
     <string name="kinolel_spaeter">Später</string>
     <string name="kinolel_update_laedt">KinoLel %1$s wird geladen …</string>
+    <string name="kinolel_update_menge">%1$.1f MB von %2$.1f MB</string>
+    <string name="kinolel_update_menge_ohne">%1$.1f MB geladen</string>
     <string name="kinolel_update_fehler">Update konnte nicht geladen werden.</string>
     <string name="kinolel_update_aktuell">KinoLel ist auf dem neuesten Stand.</string>
     <string name="kinolel_update_keine_verbindung">Update-Suche gerade nicht möglich – keine Verbindung.</string>

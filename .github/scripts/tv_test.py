@@ -493,7 +493,13 @@ def test_server(apps_json):
             self.send_header("Content-Type", art)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            if self.path.endswith(".apk"):  # gebremst (rund 15 s), damit der Ladebalken lesbar ist
+                stueck = max(1, len(body) // 60)
+                for i in range(0, len(body), stueck):
+                    self.wfile.write(body[i:i + stueck])
+                    time.sleep(0.25)
+            else:
+                self.wfile.write(body)
 
         def log_message(self, *a):
             pass
@@ -1205,7 +1211,10 @@ def main():
     merke("Update-Hinweis (Test-apps.json 9.9.9)", xml is not None and "9.9.9" in " ".join(texte(xml or "")),
           "Fokus: " + fokus(xml or ""))
     if xml is not None:
-        taste("DPAD_CENTER", pause=3)  # „Jetzt aktualisieren“ hat den Fokus
+        taste("DPAD_CENTER", pause=4)  # „Jetzt aktualisieren“ hat den Fokus
+        menge = [t for t in texte(warte_auf(lambda x: any(re.search(r"\d MB", t) for t in texte(x)), 12, takt=1) or "") if " MB" in t]
+        bild("11a-ladebalken")
+        merke("Update: Ladebalken mit Megabyte", any(re.fullmatch(r"\d+[.,]\d MB (von|of|/) \d+[.,]\d MB", t) for t in menge), str(menge))
         abfrage = warte_auf(lambda x: ("packageinstaller" in x)
                             and any(re.search(r"(?i)update|aktualisieren|installieren|install", t) for t in texte(x)), 90, takt=3)
         bild("11b-android-abfrage")
