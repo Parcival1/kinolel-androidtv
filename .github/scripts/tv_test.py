@@ -767,7 +767,7 @@ def hoerbuch_test():
         bild("18a-hoerbuch-laeuft")
         t = texte(xml)
         merke("Hörbuch: Musik-Oberfläche mit Kapitel und „Wiedergabe beenden“",
-              any("Teil 1 /" in x for x in t) and "Wiedergabe beenden" in t and not any("Zufallswiedergabe" in x for x in t), " | ".join(t)[:200])
+              any("Teil 1 /" in x for x in t) and "Wiedergabe beenden" in t and not any("Mischen umschalten" in x for x in t), " | ".join(t)[:200])
         # Knopfreihe: Zurück, Rückwärts, Pause (Fokus), Vorwärts, Vor, Beenden
         taste("DPAD_RIGHT", mal=2)
         taste("DPAD_CENTER", mal=2, pause=3)
