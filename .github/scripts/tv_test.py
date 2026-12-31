@@ -33,6 +33,8 @@ PAKET = os.environ.get("PAKET", "de.kinolel.tv.debug")
 START = PAKET + "/org.jellyfin.androidtv.ui.startup.StartupActivity"
 SERVER = "https://kinolel.de"
 PW = os.environ.get("KINOLEL_TEST_PW", "")
+# „rundgang“: nur alle Einstellungsseiten öffnen (eigener Emulator; er verstellt dabei auch Einstellungen). Sonst alles andere.
+TEIL = os.environ.get("TEIL", "haupt")
 TESTFILM = "Zurück in die Zukunft II"
 ergebnis = {}
 protokoll = open(os.path.join(AUS, "ablauf.txt"), "w", encoding="utf-8")
@@ -544,7 +546,14 @@ def speicher():
     return klar, '"kinolel_pin":{' in re.sub(r"\s", "", roh)
 
 
+class KeinePinAbfrage(Exception):
+    pass
+
+
 def tippe(pin):
+    # Nie blind tippen: Landen die Ziffern im Passwortfeld, sperrt der Server den Testrechner aus (31.12.)
+    if warte_auf(lambda x: "kinolel.pin" in x, 8, takt=1) is None:
+        raise KeinePinAbfrage("PIN-Abfrage nicht zu sehen")
     for z in pin:
         taste(z, pause=0.35)
     time.sleep(2.5)
@@ -840,7 +849,8 @@ def main():
 
     # 1. Anmeldung mit Quick Connect: Code + QR-Code
     app_start()
-    sprachwahl_test()
+    if TEIL == "haupt":
+        sprachwahl_test()
     xml = warte_auf(lambda x: any(re.fullmatch(r"\d{3} \d{3}", t) for t in texte(x)), 120)
     bild("01-anmeldung-quickconnect")
     code = next((t.replace(" ", "") for t in texte(xml or "") if re.fullmatch(r"\d{3} \d{3}", t)), None)
@@ -866,7 +876,8 @@ def main():
         return
 
     api.anmelden()
-    startseite_wie_lel()
+    if TEIL == "haupt":
+        startseite_wie_lel()
     try:
         api.ruf("POST", f"/QuickConnect/Authorize?code={code}&userId={api.user}")
         merke("Anmeldung: Code am „Handy“ bestätigt", True)
@@ -897,6 +908,12 @@ def main():
     merke("Startseite: Zeilen Weiter ansehen / Als Nächstes", all(w in zeilen for w in erwartet),
           ", ".join(zeilen) + ("" if angefangen else " (Konto hat nichts angefangen -> ohne „Weiter ansehen“)"))
     merke("Startseite: Fokus erkennbar", bool(fokus(xml)), fokus(xml))
+
+    if TEIL == "rundgang":
+        # Alle Einstellungsseiten öffnen (Lel 25.10.: „… in den Einstellungen steht irgendwo immer noch ‚Jellyfin‘“)
+        seiten = einstellungen_rundgang()
+        merke("Einstellungen: Seiten mit der Fernbedienung geöffnet", len(seiten) >= 8, f"{len(seiten)} Seiten")
+        return
 
     wahl = ((api.ruf("GET", anzeige_pfad()) or {}).get("CustomPrefs") or {}).get("kl-sprache")
     merke("Sprachwahl vor der Anmeldung steht danach im Konto", wahl == "de", str(wahl))
@@ -1317,15 +1334,15 @@ def main():
     merke("Startseite ohne Live-TV-Abschnitt (Server ohne Sender)", xml is not None
           and not any(w in t for t in texte(xml) for w in ("Live-TV", "Läuft gerade")))
 
-    # 16. Alle Einstellungsseiten öffnen (Lel 25.10.: „… in den Einstellungen steht irgendwo immer noch ‚Jellyfin‘“)
-    seiten = einstellungen_rundgang()
-    merke("Einstellungen: Seiten mit der Fernbedienung geöffnet", len(seiten) >= 8, f"{len(seiten)} Seiten")
-
     # 17a. Hörbuch
     hoerbuch_test()
 
     # 17. Profil-PIN
-    pin_test()
+    try:
+        pin_test()
+    except KeinePinAbfrage as e:
+        bild("17x-pin-abbruch")
+        merke("PIN: Ablauf", False, str(e))
 
 
 try:

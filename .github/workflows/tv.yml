@@ -99,12 +99,16 @@ jobs:
             --draft --title "KinoLel TV $GITHUB_REF_NAME" --notes-file TESTANLEITUNG.md
 
   tvtest:
-    name: Test im Android-TV-Emulator (nur Fernbedienung)
+    name: Test im Android-TV-Emulator (nur Fernbedienung, ${{ matrix.teil }})
     needs: build
     # Zweige nur bauen: das Testkonto verträgt keine zwei Wiedergabetests gleichzeitig
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [haupt, rundgang]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,6 +137,7 @@ jobs:
         env:
           KINOLEL_TEST_PW: ${{ secrets.KINOLEL_TEST_PW }}
           PAKET: de.kinolel.tv.debug
+          TEIL: ${{ matrix.teil }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -157,7 +162,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tvtest
+          name: tvtest-${{ matrix.teil }}
           path: tvtest/
           retention-days: 3
 
