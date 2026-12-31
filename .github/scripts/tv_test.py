@@ -1019,35 +1019,43 @@ def main():
     jetzt_sprache = next((s.get("Language") or "" for s in spuren if s.get("Index") == vorher), "")
     ziel_muster = r"(?i)german|deutsch|\bdeu\b" if jetzt_sprache.startswith("en") else r"(?i)english|englisch|\beng\b"
     log(f"Tonspur jetzt {vorher} ({jetzt_sprache}) -> Ziel {'Deutsch' if jetzt_sprache.startswith('en') else 'Englisch'}")
-    taste("DPAD_CENTER", pause=1.5)   # Leiste einblenden (OK; Fokus: Wiedergabeleiste)
-    for _ in range(4):                # von der Wiedergabeleiste hoch in die Knopfreihe
-        f = fokus_roh()
-        if f and "SeekBar" not in f:
-            break
-        taste("DPAD_UP", pause=1.2)
-    log("Player-Fokus nach oben: " + fokus_roh()[:120])
-    bild("07c-knopfreihe-fokus")
     gewechselt = False
-    if "SeekBar" not in fokus_roh():
-        # Knopfreihe: Abspielen, Zurück, Vor, Untertitel, Tonspur -> ganz nach links, dann 4× rechts
-        for _ in range(6):
-            taste("DPAD_LEFT", pause=0.4)
-        for _ in range(4):
-            taste("DPAD_RIGHT", pause=0.6)
-        log("Player-Fokus Tonspur-Knopf: " + (fokus() + " " + fokus_roh())[:140])
-        taste("DPAD_CENTER", pause=2.5)
-        bild("07d-tonspuren")
-        optionen = [t for t in texte(ui()) if re.search(r"(?i)eng|englisch|deu|deutsch", t)]
-        log("Tonspuren in der Liste: " + " | ".join(optionen[:6]))
-        if optionen:
-            # Liste in Server-Reihenfolge, Fokus beginnt oben -> so oft runter, wie die Zielspur in der Liste steht
-            ziel_pos = next((i for i, s in enumerate(spuren) if re.search(ziel_muster, s.get("DisplayTitle") or s.get("Language") or "")), 1)
-            log(f"Tonspur-Ziel an Position {ziel_pos + 1} von {len(spuren)}")
-            for _ in range(ziel_pos):
-                taste("DPAD_DOWN", pause=0.8)
-            bild("07e-tonspur-ziel")
-            taste("DPAD_CENTER", pause=4)
-            gewechselt = True
+    for versuch in range(3):
+        if gewechselt:
+            break
+        if versuch:
+            log(f"Tonspur-Liste nicht erreicht, Versuch {versuch + 1}")
+            time.sleep(8)  # Leiste ausblenden lassen
+        taste("DPAD_CENTER", pause=1.5)   # Leiste einblenden (OK; Fokus: Wiedergabeleiste)
+        for _ in range(4):                # von der Wiedergabeleiste hoch in die Knopfreihe
+            f = fokus_roh()
+            if f and "SeekBar" not in f:
+                break
+            if f:
+                taste("DPAD_UP", pause=1.2)
+        log("Player-Fokus nach oben: " + f[:120])
+        bild("07c-knopfreihe-fokus")
+        # leer = gerade nicht lesbar (Video läuft), NICHT „richtiger Knopf“ (31.12.2026)
+        if f and "SeekBar" not in f:
+            # Knopfreihe: Abspielen, Zurück, Vor, Untertitel, Tonspur -> ganz nach links, dann 4× rechts
+            for _ in range(6):
+                taste("DPAD_LEFT", pause=0.4)
+            for _ in range(4):
+                taste("DPAD_RIGHT", pause=0.6)
+            log("Player-Fokus Tonspur-Knopf: " + (fokus() + " " + fokus_roh())[:140])
+            taste("DPAD_CENTER", pause=2.5)
+            bild("07d-tonspuren")
+            optionen = [t for t in texte(ui()) if re.search(r"(?i)eng|englisch|deu|deutsch", t)]
+            log("Tonspuren in der Liste: " + " | ".join(optionen[:6]))
+            if optionen:
+                # Liste in Server-Reihenfolge, Fokus beginnt oben -> so oft runter, wie die Zielspur in der Liste steht
+                ziel_pos = next((i for i, s in enumerate(spuren) if re.search(ziel_muster, s.get("DisplayTitle") or s.get("Language") or "")), 1)
+                log(f"Tonspur-Ziel an Position {ziel_pos + 1} von {len(spuren)}")
+                for _ in range(ziel_pos):
+                    taste("DPAD_DOWN", pause=0.8)
+                bild("07e-tonspur-ziel")
+                taste("DPAD_CENTER", pause=4)
+                gewechselt = True
     # Beim Wechsel startet der Server die Umwandlung neu – kurz meldet die Sitzung dann gar keine Tonspur (None).
     # Darum warten, bis eine Spur gemeldet wird, die nicht die alte ist (bis 30 s).
     nachher = vorher
