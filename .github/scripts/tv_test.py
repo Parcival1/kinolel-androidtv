@@ -354,7 +354,7 @@ def startvideo():
 # Einträge, die etwas auslösen statt eine Seite zu öffnen: nie drücken
 VERBOTEN = re.compile(r"(?i)abmeld|sign ?out|kijelentkez|entfern|remove|eltávolít|lösch|delete|törl|hinzufüg|hozzáad|"
                       r"\badd\b|update|frissít|leeren|clear|ürít|neu ?start|restart|zurücksetz|reset|visszaállít|"
-                      r"pin (festlegen|ändern)|teilen|share|megoszt|senden|send|küld|wechseln|"
+                      r"pin (festlegen|ändern)|nyelv|teilen|share|megoszt|senden|send|küld|wechseln|"
                       r"switch|vált|beenden|kilép")
 LIZENZ = re.compile(r"(?i)lizenz|licen")
 
