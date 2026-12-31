@@ -17,7 +17,6 @@ import androidx.annotation.Nullable;
 import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.Fragment;
 import androidx.leanback.app.RowsSupportFragment;
-import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HeaderItem;
 import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.OnItemViewClickedListener;
@@ -29,15 +28,22 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwnerKt;
 
 import org.jellyfin.androidtv.R;
+import org.jellyfin.androidtv.data.model.ChapterItemInfo;
 import org.jellyfin.androidtv.data.service.BackgroundService;
 import org.jellyfin.androidtv.databinding.FragmentAudioNowPlayingBinding;
+import org.jellyfin.androidtv.kinolel.Hoerbuch;
 import org.jellyfin.androidtv.ui.itemhandling.AudioQueueBaseRowItem;
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem;
+import org.jellyfin.androidtv.ui.itemhandling.ChapterItemInfoBaseRowItem;
+import org.jellyfin.androidtv.ui.itemhandling.ItemRowAdapter;
 import org.jellyfin.androidtv.ui.navigation.Destinations;
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository;
+import org.jellyfin.androidtv.ui.presentation.CardPresenter;
+import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter;
 import org.jellyfin.androidtv.ui.presentation.PositionableListRowPresenter;
 import org.jellyfin.androidtv.util.KeyProcessor;
 import org.jellyfin.androidtv.util.TimeUtils;
+import org.jellyfin.androidtv.util.sdk.BaseItemExtensionsKt;
 import org.jellyfin.playback.core.PlaybackManager;
 
 import java.util.List;
@@ -66,11 +72,13 @@ public class AudioNowPlayingFragment extends Fragment {
     private TextView mCurrentPos;
     private TextView mRemainingTime;
     private RowsSupportFragment mRowsFragment;
-    private ArrayObjectAdapter mRowsAdapter;
+    private MutableObjectAdapter<Row> mRowsAdapter;
     private PositionableListRowPresenter mAudioQueuePresenter;
 
     private org.jellyfin.sdk.model.api.BaseItemDto mBaseItem;
     private ListRow mQueueRow;
+
+    private java.util.UUID mKapitelVon = null;
 
     private boolean queueRowHasFocus = false;
 
@@ -210,7 +218,7 @@ public class AudioNowPlayingFragment extends Fragment {
         mRowsFragment.setOnItemViewClickedListener(new ItemViewClickedListener());
         mRowsFragment.setOnItemViewSelectedListener(new ItemViewSelectedListener());
         mAudioQueuePresenter = new PositionableListRowPresenter(10);
-        mRowsAdapter = new ArrayObjectAdapter(mAudioQueuePresenter);
+        mRowsAdapter = new MutableObjectAdapter<>(mAudioQueuePresenter);
         mRowsFragment.setAdapter(mRowsAdapter);
         addQueue();
 
@@ -330,6 +338,12 @@ public class AudioNowPlayingFragment extends Fragment {
                 mNextButton.setEnabled(mediaManager.getValue().hasNextAudioItem());
                 mShuffleButton.setEnabled(mediaManager.getValue().getCurrentAudioQueueSize() > 1);
                 mShuffleButton.setActivated(mediaManager.getValue().isShuffleMode());
+                // KinoLel: Hörbuch wie Musik, aber ohne Knöpfe, die dort keinen Sinn ergeben
+                int nurMusik = Hoerbuch.ist(mBaseItem) ? View.GONE : View.VISIBLE;
+                mRepeatButton.setVisibility(nurMusik);
+                mShuffleButton.setVisibility(nurMusik);
+                mAlbumButton.setVisibility(nurMusik);
+                mArtistButton.setVisibility(nurMusik);
                 if (mBaseItem != null) {
                     mAlbumButton.setEnabled(mBaseItem.getAlbumId() != null);
                     mArtistButton.setEnabled(mBaseItem.getAlbumArtists() != null && !mBaseItem.getAlbumArtists().isEmpty());
@@ -353,12 +367,35 @@ public class AudioNowPlayingFragment extends Fragment {
                 mAlbumTitle.setText(null);
             }
             mCurrentNdx.setText(getString(R.string.lbl_now_playing_track, mediaManager.getValue().getCurrentAudioQueueDisplayPosition(), mediaManager.getValue().getCurrentAudioQueueDisplaySize()));
+            hoerbuchZeigen(item);
             addGenres(mGenreRow);
             backgroundService.getValue().setBackground(item);
         }
     }
 
+    /** KinoLel: Kapitel statt Warteschlange, wenn ein Hörbuch läuft. */
+    private void hoerbuchZeigen(org.jellyfin.sdk.model.api.BaseItemDto item) {
+        boolean buch = Hoerbuch.ist(item);
+        if (buch) mCurrentNdx.setText(Hoerbuch.kapitelname(item, mediaManager.getValue().getCurrentAudioPosition()));
+
+        java.util.UUID neu = buch ? item.getId() : null;
+        if (mRowsAdapter == null || java.util.Objects.equals(neu, mKapitelVon)) return;
+        mKapitelVon = neu;
+        mRowsAdapter.clear();
+        if (!buch) {
+            mRowsAdapter.add(mQueueRow);
+            return;
+        }
+        List<ChapterItemInfo> kapitel = BaseItemExtensionsKt.buildChapterItems(item);
+        if (kapitel.size() < 2) return;
+        ItemRowAdapter adapter = new ItemRowAdapter(requireContext(), kapitel, new CardPresenter(true, 120), mRowsAdapter);
+        mRowsAdapter.add(new ListRow(new HeaderItem(getString(R.string.lbl_chapters)), adapter));
+        adapter.Retrieve();
+    }
+
     public void setCurrentTime(long time, long duration) {
+        if (Hoerbuch.ist(mBaseItem)) mCurrentNdx.setText(Hoerbuch.kapitelname(mBaseItem, time));
+
         // Round the time to seconds so both the position and remaining times are in sync
         time = Math.round(time / 1000L) * 1000L;
 
@@ -378,6 +415,11 @@ public class AudioNowPlayingFragment extends Fragment {
         public void onItemClicked(final Presenter.ViewHolder itemViewHolder, Object item,
                                   RowPresenter.ViewHolder rowViewHolder, Row row) {
 
+            // KinoLel: Kapitel eines Hörbuchs
+            if (item instanceof ChapterItemInfoBaseRowItem) {
+                AudioNowPlayingFragmentHelperKt.springeZu(playbackManager.getValue(), ((ChapterItemInfoBaseRowItem) item).getChapterInfo().getStartPositionTicks());
+                return;
+            }
             if (!(item instanceof BaseRowItem)) return;
             popupMenu = keyProcessor.getValue().createItemMenu((BaseRowItem) item, ((BaseRowItem) item).getBaseItem().getUserData(), requireActivity());
         }

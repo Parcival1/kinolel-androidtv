@@ -1,8 +1,10 @@
 package org.jellyfin.playback.jellyfin.playsession
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
@@ -10,10 +12,12 @@ import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.RepeatMode
 import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackOrder
 import org.jellyfin.sdk.model.api.PlaybackProgressInfo
@@ -23,20 +27,53 @@ import org.jellyfin.sdk.model.api.QueueItem
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 import timber.log.Timber
 import kotlin.math.roundToInt
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import org.jellyfin.sdk.model.api.RepeatMode as SdkRepeatMode
 
 class PlaySessionService(
 	private val api: ApiClient,
 ) : PlayerService() {
+	private companion object {
+		const val MELDETAKT_S = 10
+	}
+
 	override suspend fun onInitialize() {
 		state.playState.onEach { playState ->
 			when (playState) {
 				PlayState.PLAYING -> sendStreamStart()
 				PlayState.STOPPED -> sendStreamStop()
-				PlayState.PAUSED -> sendStreamUpdate()
+				PlayState.PAUSED -> {
+					hoerbuchMerken()
+					sendStreamUpdate()
+				}
 				PlayState.ERROR -> sendStreamStop()
 			}
 		}.launchIn(coroutineScope)
+
+		// KinoLel: Hörbücher laufen stundenlang -> Stelle alle 10 s melden, damit „Weiterhören“ auch nach Ausschalten stimmt
+		coroutineScope.launch {
+			var takt = 0
+			while (isActive) {
+				delay(1.seconds)
+				if (state.playState.value != PlayState.PLAYING) continue
+				if (!hoerbuchMerken()) continue
+				if (++takt % MELDETAKT_S == 0) sendStreamUpdate()
+			}
+		}
+	}
+
+	// KinoLel: laufendes Hörbuch und seine letzte Stelle. Beim Beenden ist die Warteschlange schon leer und die Position
+	// des Players unter Umständen wieder 0 – ohne das ginge die Stelle verloren.
+	private var hoerbuch: QueueEntry? = null
+	private var hoerbuchStelle = Duration.ZERO
+
+	private suspend fun hoerbuchMerken(): Boolean {
+		val entry = manager.queue.entry.value?.takeIf { it.baseItem?.type == BaseItemKind.AUDIO_BOOK } ?: return false
+		val stelle = withContext(Dispatchers.Main) { state.positionInfo.active }
+		hoerbuch = entry
+		if (stelle > Duration.ZERO) hoerbuchStelle = stelle
+		return true
 	}
 
 	private val MediaConversionMethod.playMethod
@@ -127,7 +164,9 @@ class PlaySessionService(
 	}
 
 	private suspend fun sendStreamStop() {
-		val entry = manager.queue.entry.value ?: return
+		val buch = hoerbuch
+		hoerbuch = null
+		val entry = manager.queue.entry.value ?: buch ?: return
 		val stream = entry.mediaStream ?: return
 		val item = entry.baseItem ?: return
 
@@ -137,7 +176,10 @@ class PlaySessionService(
 					itemId = item.id,
 					playSessionId = stream.identifier,
 					playlistItemId = item.playlistItemId,
-					positionTicks = withContext(Dispatchers.Main) { state.positionInfo.active.inWholeTicks },
+					positionTicks = when (entry) {
+						buch -> hoerbuchStelle.inWholeTicks
+						else -> withContext(Dispatchers.Main) { state.positionInfo.active.inWholeTicks }
+					},
 					failed = false,
 					nowPlayingQueue = getQueue(),
 				)

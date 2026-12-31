@@ -33,7 +33,7 @@ class UserViewsRepositoryImpl(
 
 	private companion object {
 		private val unsupportedCollectionTypes = arrayOf(
-			CollectionType.BOOKS,
+			// KinoLel: BOOKS ist erlaubt – darin liegen die Hörbücher
 			CollectionType.FOLDERS
 		)
 

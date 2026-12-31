@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jellyfin.androidtv.integration.dream.visibleInScreensaver
+import org.jellyfin.androidtv.kinolel.Hoerbuch
 import org.jellyfin.androidtv.ui.playback.AudioEventListener
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackController
@@ -20,12 +21,14 @@ import org.jellyfin.playback.core.model.PlaybackOrder
 import org.jellyfin.playback.core.model.RepeatMode
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.core.queue.startPosition
 import org.jellyfin.playback.core.queue.supplier.QueueSupplier
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.createBaseItemQueueEntry
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaType
+import kotlin.time.Duration
 
 @Suppress("TooManyFunctions")
 class RewriteMediaManager(
@@ -155,14 +158,15 @@ class RewriteMediaManager(
 	override val isPlayingAudio: Boolean
 		get() = playbackManager.state.playState.value == PlayState.PLAYING
 
-	override fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean) {
+	override fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean, startPosition: Duration) {
 		val filteredItems = items.drop(position)
 
 		playbackManager.state.setPlaybackOrder(if (shuffle) PlaybackOrder.SHUFFLE else PlaybackOrder.DEFAULT)
 		playbackManager.queue.clear()
 
 		if (filteredItems.isNotEmpty()) {
-			playbackManager.queue.addSupplier(BaseItemQueueSupplier(api, filteredItems, true))
+			if (Hoerbuch.ist(filteredItems.first())) playbackManager.state.setRepeatMode(RepeatMode.NONE)
+			playbackManager.queue.addSupplier(BaseItemQueueSupplier(api, filteredItems, true, startPosition))
 			playbackManager.state.play()
 		}
 	}
@@ -181,13 +185,22 @@ class RewriteMediaManager(
 		playbackManager.state.setPlaybackOrder(newMode)
 	}
 
-	override fun hasNextAudioItem(): Boolean = runBlocking {
+	// KinoLel: Bei Hörbüchern springen Vor/Zurück kapitelweise
+	private val hoerbuch get() = currentAudioItem?.takeIf(Hoerbuch::ist)
+
+	override fun hasNextAudioItem(): Boolean = hoerbuch != null || runBlocking {
 		playbackManager.queue.peekNext() != null
 	}
 
-	override fun hasPrevAudioItem(): Boolean = playbackManager.queue.entryIndex.value > 0
+	override fun hasPrevAudioItem(): Boolean = hoerbuch != null || playbackManager.queue.entryIndex.value > 0
 
 	override fun nextAudioItem(): Int {
+		hoerbuch?.let { buch ->
+			val info = playbackManager.state.positionInfo
+			Hoerbuch.vor(Hoerbuch.marken(buch), info.active, info.duration)?.let(playbackManager.state::seek)
+			return playbackManager.queue.entryIndex.value
+		}
+
 		runBlocking { playbackManager.queue.next() }
 		notifyListeners { onQueueStatusChanged(hasAudioQueueItems()) }
 
@@ -195,6 +208,11 @@ class RewriteMediaManager(
 	}
 
 	override fun prevAudioItem(): Int {
+		hoerbuch?.let { buch ->
+			playbackManager.state.seek(Hoerbuch.zurueck(Hoerbuch.marken(buch), playbackManager.state.positionInfo.active))
+			return playbackManager.queue.entryIndex.value
+		}
+
 		runBlocking { playbackManager.queue.previous() }
 		notifyListeners { onQueueStatusChanged(hasAudioQueueItems()) }
 
@@ -227,6 +245,7 @@ class RewriteMediaManager(
 		private val api: ApiClient,
 		val items: List<BaseItemDto>,
 		val visibleInScreensaver: Boolean,
+		private val startPosition: Duration = Duration.ZERO,
 	) : QueueSupplier {
 		override val size: Int
 			get() = items.size
@@ -235,6 +254,7 @@ class RewriteMediaManager(
 			val item = items.getOrNull(index) ?: return null
 			return createBaseItemQueueEntry(api, item).also {
 				it.visibleInScreensaver = visibleInScreensaver
+				if (index == 0 && startPosition > Duration.ZERO) it.startPosition = startPosition
 			}
 		}
 	}

@@ -40,6 +40,7 @@ import org.jellyfin.playback.core.mediastream.normalizationGain
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PositionInfo
 import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.core.queue.startPosition
 import org.jellyfin.playback.core.support.PlaySupportReport
 import org.jellyfin.playback.core.timedevent.TimedEvent
 import org.jellyfin.playback.core.ui.PlayerSubtitleView
@@ -268,6 +269,12 @@ class ExoPlayerBackend(
 			exoPlayer.currentMediaItemIndex + 1 -> exoPlayer.seekToNextMediaItem()
 			exoPlayer.currentMediaItemIndex -> Unit
 			else -> exoPlayer.seekTo(preparedItemIndex, 0)
+		}
+
+		// KinoLel: Hörbuch an der gemerkten Stelle beginnen
+		item.startPosition?.let { start ->
+			item.startPosition = null
+			if (start > Duration.ZERO) exoPlayer.seekTo(preparedItemIndex, start.inWholeMilliseconds)
 		}
 
 		// Update audio attributes

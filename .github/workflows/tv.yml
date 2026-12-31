@@ -101,6 +101,8 @@ jobs:
   tvtest:
     name: Test im Android-TV-Emulator (nur Fernbedienung)
     needs: build
+    # Zweige nur bauen: das Testkonto verträgt keine zwei Wiedergabetests gleichzeitig
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:

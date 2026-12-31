@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.playback
 import android.content.Context
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.sdk.model.api.BaseItemDto
+import kotlin.time.Duration
 
 interface MediaManager {
 	fun hasAudioQueueItems(): Boolean
@@ -23,7 +24,7 @@ interface MediaManager {
 	fun addToAudioQueue(items: List<BaseItemDto>)
 	fun removeFromAudioQueue(entry: QueueEntry)
 	val isPlayingAudio: Boolean
-	fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean)
+	fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean, startPosition: Duration = Duration.ZERO)
 	fun playFrom(entry: QueueEntry): Boolean
 	fun shuffleAudioQueue()
 	fun hasNextAudioItem(): Boolean

@@ -43,6 +43,7 @@ import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.baseItemFlow
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.ImageType
+import org.jellyfin.sdk.model.extensions.ticks
 import org.koin.compose.koinInject
 
 fun initializePlayerProgress(
@@ -63,6 +64,9 @@ fun initializePlayerProgress(
 		}
 	}
 }
+
+/** KinoLel: Hörbuch an den Anfang eines Kapitels springen lassen. */
+fun springeZu(playbackManager: PlaybackManager, ticks: Long) = playbackManager.state.seek(ticks.ticks)
 
 fun initializePreviewView(
 	lyricsView: ComposeView,

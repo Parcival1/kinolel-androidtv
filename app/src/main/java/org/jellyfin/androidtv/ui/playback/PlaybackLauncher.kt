@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.playback
 
 import android.content.Context
+import org.jellyfin.androidtv.kinolel.Hoerbuch
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -47,7 +48,12 @@ class PlaybackLauncher(
 		val isAudio = items.any { it.mediaType == MediaType.AUDIO }
 
 		if (isAudio) {
-			mediaManager.playNow(context, items, itemsPosition, shuffle)
+			// KinoLel: Hörbuch an der gemerkten Stelle weiterhören, Musik beginnt immer von vorn
+			val start = when {
+				Hoerbuch.ist(items.getOrNull(itemsPosition)) -> (position ?: 0).coerceAtLeast(0).milliseconds
+				else -> Duration.ZERO
+			}
+			mediaManager.playNow(context, items, itemsPosition, shuffle, start)
 			navigationRepository.navigate(Destinations.nowPlaying)
 		} else {
 			val items = if (shuffle) items.shuffled() else items
