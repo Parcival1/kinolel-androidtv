@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.kinolel.ProfilSperre
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayData
@@ -58,6 +59,7 @@ class ExternalPlayerActivity : FragmentActivity() {
 	private val api by inject<ApiClient>()
 
 	private var resultJob: Job? = null
+	private val profilSperre by inject<ProfilSperre>()
 
 	private val playVideoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
 		Timber.i("Playback finished with result code ${result.resultCode}")
@@ -79,6 +81,7 @@ class ExternalPlayerActivity : FragmentActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		profilSperre.externerPlayer = true
 
 		lifecycleScope.launch {
 			// Wait for result job to complete before attempting to do anything
@@ -90,6 +93,11 @@ class ExternalPlayerActivity : FragmentActivity() {
 				playNext(position)
 			}
 		}
+	}
+
+	override fun onDestroy() {
+		profilSperre.externerPlayer = false
+		super.onDestroy()
 	}
 
 	private fun playNext(position: Duration = Duration.ZERO) {

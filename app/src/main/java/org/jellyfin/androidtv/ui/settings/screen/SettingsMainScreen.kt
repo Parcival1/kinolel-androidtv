@@ -38,6 +38,15 @@ fun SettingsMainScreen() {
 
 		item {
 			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_kinolel_schloss), contentDescription = null) },
+				headingContent = { Text(stringResource(R.string.kinolel_pin)) },
+				onClick = { router.push(Routes.PROFIL_PIN) },
+				modifier = Modifier.focusKey(Routes.PROFIL_PIN),
+			)
+		}
+
+		item {
+			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_adjust), contentDescription = null) },
 				headingContent = { Text(stringResource(R.string.pref_customization)) },
 				onClick = { router.push(Routes.CUSTOMIZATION) },

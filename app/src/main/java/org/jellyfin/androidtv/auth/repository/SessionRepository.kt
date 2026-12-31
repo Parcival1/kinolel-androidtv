@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
+import org.jellyfin.androidtv.kinolel.ProfilSperre
 import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.preference.TelemetryPreferences
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.DISABLED
@@ -56,6 +57,7 @@ class SessionRepositoryImpl(
 	private val userRepository: UserRepository,
 	private val serverRepository: ServerRepository,
 	private val telemetryPreferences: TelemetryPreferences,
+	private val profilSperre: ProfilSperre,
 ) : SessionRepository {
 	private val currentSessionMutex = Mutex()
 	private val _currentSession = MutableStateFlow<Session?>(null)
@@ -112,6 +114,12 @@ class SessionRepositoryImpl(
 	override fun destroyCurrentSession() {
 		Timber.i("Destroying current session")
 
+		// KinoLel: Profil mit PIN wieder verschließen – auch der gemeinsame API-Zugang darf nicht offen bleiben
+		_currentSession.value?.let { alt ->
+			if (profilSperre.hatPin(alt.serverId, alt.userId)) userApiClient.update(accessToken = null)
+		}
+		profilSperre.vergessen()
+
 		userRepository.setCurrentUser(null)
 		serverRepository.setCurrentServer(null)
 		_currentSession.value = null
@@ -155,7 +163,9 @@ class SessionRepositoryImpl(
 			// Update crash reporting URL
 			val crashReportUrl = userApiClient.clientLogApi.logFileUrl()
 			telemetryPreferences[TelemetryPreferences.crashReportUrl] = crashReportUrl
-			telemetryPreferences[TelemetryPreferences.crashReportToken] = session.accessToken
+			// KinoLel: mit Profil-PIN keine Klartext-Kopie des Zugangs ablegen
+			telemetryPreferences[TelemetryPreferences.crashReportToken] =
+				if (profilSperre.hatPin(session.serverId, session.userId)) "" else session.accessToken
 		} else {
 			userRepository.setCurrentUser(null)
 			serverRepository.setCurrentServer(null)
@@ -176,12 +186,13 @@ class SessionRepositoryImpl(
 
 	private fun createUserSession(serverId: UUID, userId: UUID): Session? {
 		val account = authenticationStore.getUser(serverId, userId)
-		if (account?.accessToken == null) return null
+		// KinoLel: Profil mit PIN nur, wenn sie schon eingegeben wurde
+		val token = account?.accessToken ?: profilSperre.token(userId) ?: return null
 
 		return Session(
 			userId = userId,
 			serverId = serverId,
-			accessToken = account.accessToken
+			accessToken = token
 		)
 	}
 

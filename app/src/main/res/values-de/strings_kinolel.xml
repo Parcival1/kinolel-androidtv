@@ -33,4 +33,25 @@
     <string name="kinolel_kanal_weiter">Weiter ansehen</string>
     <string name="kinolel_kanal_naechstes">Als Nächstes</string>
     <string name="kinolel_kanal_neu">Neu in KinoLel</string>
+    <!-- Profil-PIN (Lel 31.12.) -->
+    <string name="kinolel_pin">Profil-PIN</string>
+    <string name="kinolel_pin_erklaerung">Mit einer PIN aus 4 Ziffern kann nur dein Profil öffnen, wer sie kennt. Sie gilt nur auf diesem Fernseher.</string>
+    <string name="kinolel_pin_an">Dieses Profil ist auf diesem Fernseher mit einer PIN geschützt.</string>
+    <string name="kinolel_pin_festlegen">PIN festlegen</string>
+    <string name="kinolel_pin_aendern">PIN ändern</string>
+    <string name="kinolel_pin_entfernen">PIN entfernen</string>
+    <string name="kinolel_pin_eingeben">PIN eingeben</string>
+    <string name="kinolel_pin_alte">Bisherige PIN</string>
+    <string name="kinolel_pin_neu">Neue PIN</string>
+    <string name="kinolel_pin_neu_text">Wähle 4 Ziffern</string>
+    <string name="kinolel_pin_wiederholen">PIN wiederholen</string>
+    <string name="kinolel_pin_wiederholen_text">Gib dieselbe PIN noch einmal ein</string>
+    <string name="kinolel_pin_ungleich">Die beiden Eingaben waren verschieden. Wähle die PIN noch einmal.</string>
+    <string name="kinolel_pin_falsch">Falsche PIN</string>
+    <string name="kinolel_pin_warten">Zu oft falsch. Bitte warte noch %1$d Min.</string>
+    <string name="kinolel_pin_verloren">Die PIN lässt sich nicht mehr prüfen. Bitte melde dich neu an.</string>
+    <string name="kinolel_pin_fehlgeschlagen">Das hat nicht geklappt. Bitte versuch es noch einmal.</string>
+    <string name="kinolel_pin_vergessen">PIN vergessen? Neu anmelden</string>
+    <string name="kinolel_pin_loeschen">Ziffer löschen</string>
+    <string name="kinolel_pin_geschuetzt">Mit PIN geschützt</string>
 </resources>

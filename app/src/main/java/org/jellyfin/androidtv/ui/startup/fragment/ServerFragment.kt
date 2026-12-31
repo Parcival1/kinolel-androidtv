@@ -35,6 +35,10 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.databinding.FragmentServerBinding
+import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
+import org.jellyfin.androidtv.kinolel.PinEingabe
+import org.jellyfin.androidtv.kinolel.ProfilSperre
+import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
 import org.jellyfin.androidtv.ui.ServerButtonView
 import org.jellyfin.androidtv.ui.card.UserCardView
 import org.jellyfin.androidtv.ui.startup.StartupViewModel
@@ -55,6 +59,8 @@ class ServerFragment : Fragment() {
 	private val authenticationRepository: AuthenticationRepository by inject()
 	private val serverUserRepository: ServerUserRepository by inject()
 	private val backgroundService: BackgroundService by inject()
+	private val profilSperre: ProfilSperre by inject()
+	private val authenticationPreferences: AuthenticationPreferences by inject()
 	private var _binding: FragmentServerBinding? = null
 	private val binding get() = _binding!!
 
@@ -70,8 +76,8 @@ class ServerFragment : Fragment() {
 
 		_binding = FragmentServerBinding.inflate(inflater, container, false)
 
-		val userAdapter = UserAdapter(requireContext(), server, startupViewModel, authenticationRepository, serverUserRepository)
-		userAdapter.onItemPressed = { user ->
+		val userAdapter = UserAdapter(requireContext(), server, startupViewModel, authenticationRepository, serverUserRepository, profilSperre)
+		fun anmelden(user: User) {
 			startupViewModel.authenticate(server, user).onEach { state ->
 				when (state) {
 					// Ignored states
@@ -98,6 +104,22 @@ class ServerFragment : Fragment() {
 				}
 			}.launchIn(lifecycleScope)
 		}
+		// KinoLel: Profil mit PIN erst entsperren
+		fun waehlen(user: User) {
+			if (!profilSperre.gesperrt(server.id, user.id)) return anmelden(user)
+			PinEingabe.entsperren(
+				requireContext(), profilSperre, server.id, user.id,
+				titel = user.name,
+				vergessen = {
+					navigateFragment<UserLoginFragment>(createBundle {
+						putString(UserLoginFragment.ARG_SERVER_ID, server.id.toString())
+						putString(UserLoginFragment.ARG_USERNAME, user.name)
+					})
+				},
+				danach = { anmelden(user) },
+			)
+		}
+		userAdapter.onItemPressed = ::waehlen
 		binding.users.adapter = userAdapter
 
 		startupViewModel.users
@@ -108,6 +130,20 @@ class ServerFragment : Fragment() {
 				binding.users.isFocusable = users.any()
 				binding.noUsersWarning.isVisible = users.isEmpty()
 				binding.root.requestFocus()
+
+				// KinoLel: App-Start oder lange Pause -> gleich nach der PIN des Profils fragen, das sonst von selbst aufginge
+				if (profilSperre.sofortFragen && users.isNotEmpty()) {
+					profilSperre.sofortFragen = false
+					val id = when {
+						authenticationPreferences[AuthenticationPreferences.alwaysAuthenticate] -> null
+						else -> when (authenticationPreferences[AuthenticationPreferences.autoLoginUserBehavior]) {
+							UserSelectBehavior.LAST_USER -> authenticationPreferences[AuthenticationPreferences.lastUserId]
+							UserSelectBehavior.SPECIFIC_USER -> authenticationPreferences[AuthenticationPreferences.autoLoginUserId]
+							else -> null
+						}
+					}?.toUUIDOrNull()
+					users.find { it.id == id && profilSperre.gesperrt(server.id, it.id) }?.let(::waehlen)
+				}
 			}.launchIn(viewLifecycleOwner.lifecycleScope)
 
 		startupViewModel.loadUsers(server)
@@ -206,6 +242,7 @@ class ServerFragment : Fragment() {
 		private val startupViewModel: StartupViewModel,
 		private val authenticationRepository: AuthenticationRepository,
 		private val serverUserRepository: ServerUserRepository,
+		private val profilSperre: ProfilSperre,
 	) : ListAdapter<User, UserAdapter.ViewHolder>() {
 		var onItemPressed: (User) -> Unit = {}
 
@@ -219,6 +256,7 @@ class ServerFragment : Fragment() {
 
 		override fun onBindViewHolder(holder: ViewHolder, user: User) {
 			holder.cardView.name = user.name
+			holder.cardView.gesperrt = profilSperre.hatPin(server.id, user.id)
 			holder.cardView.image = startupViewModel.getUserImage(server, user)
 
 			holder.cardView.setPopupMenu {

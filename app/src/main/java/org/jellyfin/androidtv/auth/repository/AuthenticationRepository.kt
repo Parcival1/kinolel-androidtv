@@ -23,6 +23,7 @@ import org.jellyfin.androidtv.auth.model.ServerVersionNotSupported
 import org.jellyfin.androidtv.auth.model.User
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
+import org.jellyfin.androidtv.kinolel.ProfilSperre
 import org.jellyfin.androidtv.util.apiclient.JellyfinImage
 import org.jellyfin.androidtv.util.apiclient.JellyfinImageSource
 import org.jellyfin.androidtv.util.apiclient.getUrl
@@ -58,6 +59,7 @@ class AuthenticationRepositoryImpl(
 	private val userApiClient: ApiClient,
 	private val authenticationPreferences: AuthenticationPreferences,
 	private val defaultDeviceInfo: DeviceInfo,
+	private val profilSperre: ProfilSperre,
 ) : AuthenticationRepository {
 	override fun authenticate(server: Server, method: AuthenticateMethod): Flow<LoginState> {
 		return when (method) {
@@ -75,7 +77,9 @@ class AuthenticationRepositoryImpl(
 
 		val authStoreUser = authenticationStore.getUser(server.id, user.id)
 		// Try login with access token
-		return if (authStoreUser?.accessToken != null) authenticateToken(server, user.withToken(authStoreUser.accessToken))
+		// KinoLel: mit Profil-PIN liegt der Zugang nach der Eingabe nur im Arbeitsspeicher
+		val token = authStoreUser?.accessToken ?: profilSperre.token(user.id)
+		return if (token != null) authenticateToken(server, user.withToken(token))
 		// Require login
 		else flowOf(RequireSignInState)
 	}
@@ -128,7 +132,7 @@ class AuthenticationRepositoryImpl(
 			lastUsed = Instant.now().toEpochMilli(),
 		)
 
-		authenticateFinish(server, userInfo, accessToken)
+		authenticateFinish(server, userInfo, accessToken, neuAngemeldet = true)
 		val success = setActiveSession(user, server)
 		if (success) {
 			emit(AuthenticatedState)
@@ -161,20 +165,23 @@ class AuthenticationRepositoryImpl(
 		}
 	}.flowOn(Dispatchers.IO)
 
-	private suspend fun authenticateFinish(server: Server, userInfo: UserDto, accessToken: String) {
+	private suspend fun authenticateFinish(server: Server, userInfo: UserDto, accessToken: String, neuAngemeldet: Boolean = false) {
 		val currentUser = authenticationStore.getUser(server.id, userInfo.id)
 
 		val updatedUser = currentUser?.copy(
 			name = userInfo.name!!,
 			lastUsed = Instant.now().toEpochMilli(),
 			imageTag = userInfo.primaryImage?.tag,
-			accessToken = accessToken,
+			// KinoLel: mit Profil-PIN nie im Klartext speichern. Neu angemeldet (auch „PIN vergessen?“) -> PIN entfällt
+			accessToken = if (neuAngemeldet || currentUser.pin == null) accessToken else null,
+			pin = if (neuAngemeldet) null else currentUser.pin,
 		) ?: AuthenticationStoreUser(
 			name = userInfo.name!!,
 			imageTag = userInfo.primaryImage?.tag,
 			accessToken = accessToken,
 		)
 		authenticationStore.putUser(server.id, userInfo.id, updatedUser)
+		if (neuAngemeldet) profilSperre.vergessen(userInfo.id)
 	}
 
 	private suspend fun setActiveSession(user: User, server: Server): Boolean {
@@ -197,7 +204,8 @@ class AuthenticationRepositoryImpl(
 	override fun logout(user: User): Boolean {
 		val authStoreUser = authenticationStore
 			.getUser(user.serverId, user.id)
-			?.copy(accessToken = null)
+			?.copy(accessToken = null, pin = null)
+		profilSperre.vergessen(user.id)
 
 		return if (authStoreUser != null) authenticationStore.putUser(user.serverId, user.id, authStoreUser)
 		else false

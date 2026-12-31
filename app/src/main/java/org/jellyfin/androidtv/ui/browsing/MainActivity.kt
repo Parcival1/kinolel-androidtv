@@ -22,6 +22,10 @@ import androidx.activity.addCallback
 import org.jellyfin.androidtv.kinolel.Aktualisierung
 import org.jellyfin.androidtv.kinolel.KinoLelMeldungenAnzeige
 import org.jellyfin.androidtv.kinolel.Neuigkeiten
+import org.jellyfin.androidtv.kinolel.PinEingabe
+import org.jellyfin.androidtv.kinolel.PinEingabeAnzeige
+import org.jellyfin.androidtv.kinolel.ProfilSperre
+import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.kinolel.Sprache
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.androidtv.auth.repository.SessionRepository
@@ -48,6 +52,8 @@ class MainActivity : FragmentActivity() {
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
 	private val workManager by inject<WorkManager>()
 	private val kinolelApi by inject<ApiClient>()
+	private val profilSperre by inject<ProfilSperre>()
+	private val mediaManager by inject<MediaManager>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()
@@ -88,9 +94,25 @@ class MainActivity : FragmentActivity() {
 					MainActivitySettings()
 					// KinoLel: Dialoge (Update, Was ist neu, Nachrichten vom Server) im KinoLel-Stil
 					KinoLelMeldungenAnzeige()
+					PinEingabeAnzeige()
 				}
 			}
 		}
+	}
+
+	override fun onStart() {
+		// KinoLel: nach längerer Pause Profil mit PIN wieder verschließen (vor dem Aufwecken der Seiten)
+		if (profilSperre.zurueckNachPause(mediaManager.isPlayingAudio)) {
+			val session = sessionRepository.currentSession.value
+			if (session != null && profilSperre.hatPin(session.serverId, session.userId)) {
+				Timber.i("KinoLel-PIN: Pause zu lang, Profil gesperrt")
+				PinEingabe.alleSchliessen()
+				profilSperre.sofortFragen = true
+				sessionRepository.destroyCurrentSession()
+			}
+		}
+
+		super.onStart()
 	}
 
 	override fun onResume() {
@@ -131,6 +153,7 @@ class MainActivity : FragmentActivity() {
 
 	override fun onStop() {
 		super.onStop()
+		if (!isChangingConfigurations && !isFinishing) profilSperre.verlassen()
 
 		workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
 

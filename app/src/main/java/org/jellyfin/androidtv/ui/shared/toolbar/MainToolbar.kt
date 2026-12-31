@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.kinolel.KinoLelSeiteFragment
 import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.kinolel.ProfilSperre
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.ui.NowPlayingComposable
 import org.jellyfin.androidtv.ui.base.Icon
@@ -87,6 +88,7 @@ private fun MainToolbar(
 	val navigationRepository = koinInject<NavigationRepository>()
 	val mediaManager = koinInject<MediaManager>()
 	val sessionRepository = koinInject<SessionRepository>()
+	val profilSperre = koinInject<ProfilSperre>()
 	val settingsViewModel = koinActivityViewModel<SettingsViewModel>()
 	val activity = LocalActivity.current
 	val activeButtonColors = ButtonDefaults.colors(
@@ -114,6 +116,8 @@ private fun MainToolbar(
 					onClick = {
 						if (activeButton != MainToolbarActiveButton.User) {
 							mediaManager.clearAudioQueue()
+							// KinoLel: bewusst gewechselt -> Profile zeigen, nicht gleich nach der PIN fragen
+							profilSperre.sofortFragen = false
 							sessionRepository.destroyCurrentSession()
 
 							// Open login activity

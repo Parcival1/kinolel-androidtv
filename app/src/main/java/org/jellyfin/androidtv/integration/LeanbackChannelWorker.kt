@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.kinolel.ProfilSperre
 import org.jellyfin.androidtv.kinolel.inKinoLelSprache
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
@@ -98,6 +100,8 @@ class LeanbackChannelWorker(
 	private val userPreferences by inject<UserPreferences>()
 	private val userViewsRepository by inject<UserViewsRepository>()
 	private val imageHelper by inject<ImageHelper>()
+	private val sessionRepository by inject<SessionRepository>()
+	private val profilSperre by inject<ProfilSperre>()
 
 	/**
 	 * Update all channels for the currently authenticated user.
@@ -108,6 +112,13 @@ class LeanbackChannelWorker(
 		// Clear all integration data when disabled
 		!userPreferences[UserPreferences.tvProviderEnabled] -> {
 			clearChannels()
+			Result.success()
+		}
+		// KinoLel: Profil mit PIN zeigt nichts auf dem Google-TV-Startbildschirm (die Kanäle selbst bleiben stehen)
+		sessionRepository.currentSession.value?.let { profilSperre.hatPin(it.serverId, it.userId) } == true -> {
+			context.contentResolver.delete(TvContractCompat.PreviewPrograms.CONTENT_URI, null, null)
+			context.contentResolver.delete(WatchNextPrograms.CONTENT_URI, null, null)
+			Timber.i("KinoLel-PIN: Kanäle geleert")
 			Result.success()
 		}
 		// Retry later if no authenticated user is found

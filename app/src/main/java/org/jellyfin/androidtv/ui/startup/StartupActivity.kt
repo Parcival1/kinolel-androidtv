@@ -44,6 +44,10 @@ import org.jellyfin.androidtv.auth.model.UnableToConnectState
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.kinolel.KinoLelKeineVerbindungFragment
 import org.jellyfin.androidtv.kinolel.Marke
+import org.jellyfin.androidtv.kinolel.PinEingabe
+import org.jellyfin.androidtv.kinolel.PinEingabeAnzeige
+import org.jellyfin.androidtv.kinolel.ProfilSperre
+import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.startup.fragment.UserLoginFragment
 import org.jellyfin.androidtv.ui.startup.fragment.ServerFragment
 import org.jellyfin.androidtv.ui.startup.fragment.SplashFragment
@@ -75,6 +79,7 @@ class StartupActivity : FragmentActivity() {
 	private val itemLauncher: ItemLauncher by inject()
 	private val workManager: WorkManager by inject()
 	private val socketListener: SocketHandler by inject()
+	private val profilSperre: ProfilSperre by inject()
 
 	private lateinit var binding: ActivityStartupBinding
 
@@ -98,7 +103,11 @@ class StartupActivity : FragmentActivity() {
 		super.onCreate(savedInstanceState)
 
 		binding = ActivityStartupBinding.inflate(layoutInflater)
-		binding.background.setContent { AppBackground() }
+		binding.background.setContent {
+			AppBackground()
+			// KinoLel: PIN-Abfrage (eigenes Fenster)
+			JellyfinTheme { PinEingabeAnzeige() }
+		}
 		binding.screensaver.isVisible = false
 		setContentView(binding.root)
 
@@ -106,6 +115,21 @@ class StartupActivity : FragmentActivity() {
 
 		// Ensure basic permissions
 		networkPermissionsRequester.launch(arrayOf(Manifest.permission.INTERNET, Manifest.permission.ACCESS_NETWORK_STATE))
+	}
+
+	override fun onStart() {
+		// KinoLel: über das App-Symbol geöffnet, während die App im Hintergrund lag -> gleiche Regel wie in MainActivity
+		if (profilSperre.zurueckNachPause(mediaManager.isPlayingAudio)) {
+			val session = sessionRepository.currentSession.value
+			if (session != null && profilSperre.hatPin(session.serverId, session.userId)) {
+				Timber.i("KinoLel-PIN: Pause zu lang, Profil gesperrt")
+				PinEingabe.alleSchliessen()
+				profilSperre.sofortFragen = true
+				sessionRepository.destroyCurrentSession()
+			}
+		}
+
+		super.onStart()
 	}
 
 	override fun onResume() {

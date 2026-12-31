@@ -33,4 +33,25 @@
     <string name="kinolel_kanal_weiter">Continue watching</string>
     <string name="kinolel_kanal_naechstes">Next up</string>
     <string name="kinolel_kanal_neu">New on KinoLel</string>
+    <!-- Profil-PIN (Lel 31.12.) -->
+    <string name="kinolel_pin">Profile PIN</string>
+    <string name="kinolel_pin_erklaerung">With a 4-digit PIN, only people who know it can open your profile. It applies to this TV only.</string>
+    <string name="kinolel_pin_an">This profile is protected with a PIN on this TV.</string>
+    <string name="kinolel_pin_festlegen">Set PIN</string>
+    <string name="kinolel_pin_aendern">Change PIN</string>
+    <string name="kinolel_pin_entfernen">Remove PIN</string>
+    <string name="kinolel_pin_eingeben">Enter PIN</string>
+    <string name="kinolel_pin_alte">Current PIN</string>
+    <string name="kinolel_pin_neu">New PIN</string>
+    <string name="kinolel_pin_neu_text">Choose 4 digits</string>
+    <string name="kinolel_pin_wiederholen">Repeat PIN</string>
+    <string name="kinolel_pin_wiederholen_text">Enter the same PIN again</string>
+    <string name="kinolel_pin_ungleich">The two entries did not match. Choose the PIN again.</string>
+    <string name="kinolel_pin_falsch">Wrong PIN</string>
+    <string name="kinolel_pin_warten">Too many wrong attempts. Please wait %1$d min.</string>
+    <string name="kinolel_pin_verloren">The PIN can no longer be checked. Please sign in again.</string>
+    <string name="kinolel_pin_fehlgeschlagen">That did not work. Please try again.</string>
+    <string name="kinolel_pin_vergessen">Forgot PIN? Sign in again</string>
+    <string name="kinolel_pin_loeschen">Delete digit</string>
+    <string name="kinolel_pin_geschuetzt">Protected with PIN</string>
 </resources>

@@ -354,7 +354,7 @@ def startvideo():
 # Einträge, die etwas auslösen statt eine Seite zu öffnen: nie drücken
 VERBOTEN = re.compile(r"(?i)abmeld|sign ?out|kijelentkez|entfern|remove|eltávolít|lösch|delete|törl|hinzufüg|hozzáad|"
                       r"\badd\b|update|frissít|leeren|clear|ürít|neu ?start|restart|zurücksetz|reset|visszaállít|"
-                      r"teilen|share|megoszt|senden|send|küld|wechseln|"
+                      r"pin (festlegen|ändern)|teilen|share|megoszt|senden|send|küld|wechseln|"
                       r"switch|vált|beenden|kilép")
 LIZENZ = re.compile(r"(?i)lizenz|licen")
 
@@ -529,6 +529,195 @@ def suche_lesbar():
     app_stopp()
     app_start()
     warte_auf(enthaelt("Weiter ansehen", "Als Nächstes", "Medienbibliotheken"), 60)
+
+
+# --- Profil-PIN (Lel 31.12.: „… dass man die einzelnen Profile lokal mit einer PIN verschlüsseln kann“) -------------
+PIN_TOKENS = set()  # Zugänge der Test-App, am Ende abmelden (nie ausgeben)
+STARTSEITE = ("Als Nächstes", "Weiter ansehen", "Kürzlich", "Medienbibliotheken")
+
+
+def speicher():
+    roh = subprocess.run(["adb", "shell", "run-as", PAKET, "cat", "files/authentication_store.json"],
+                         capture_output=True, timeout=20).stdout.decode()
+    klar = set(re.findall(r'"access_token"\s*:\s*"([0-9a-f]{32})"', roh))
+    PIN_TOKENS.update(klar)
+    return klar, '"kinolel_pin":{' in re.sub(r"\s", "", roh)
+
+
+def tippe(pin):
+    for z in pin:
+        taste(z, pause=0.35)
+    time.sleep(2.5)
+
+
+def zur_kopfleiste(ziel):
+    for _ in range(10):
+        if fokus() in ("Startseite", "Suche", "Wünsche", "Einstellungen"):
+            break
+        taste("DPAD_UP")
+    if ziel == "Einstellungen":
+        for _ in range(8):
+            if fokus() == ziel:
+                return True
+            taste("DPAD_RIGHT")
+        return False
+    for _ in range(8):  # Profilbild ganz links
+        if ziel in fokus():
+            return True
+        taste("DPAD_LEFT")
+    return False
+
+
+def pin_seite():
+    if not zur_kopfleiste("Einstellungen"):
+        return False
+    taste("DPAD_CENTER", pause=2)
+    for _ in range(8):
+        if "Profil-PIN" in ((fokus_eintrag(ui()) or [""])[0]):
+            taste("DPAD_CENTER", pause=2)
+            return True
+        taste("DPAD_DOWN")
+    return False
+
+
+def pin_eintrag(name):
+    for _ in range(4):
+        if name in ((fokus_eintrag(ui()) or [""])[0]):
+            taste("DPAD_CENTER", pause=2)
+            return True
+        taste("DPAD_DOWN")
+    return False
+
+
+def einstellungen_zu():
+    for _ in range(5):
+        if any(w in texte(ui()) for w in ("Startseite", "Wünsche")):
+            return
+        taste("BACK", pause=1.2)
+
+
+def pin_abfrage(sekunden=60):
+    return warte_auf(enthaelt("PIN eingeben"), sekunden, takt=2)
+
+
+def pin_festlegen(pin, erst_falsch=False):
+    ok = pin_seite() and pin_eintrag("PIN festlegen")
+    if erst_falsch:
+        tippe(pin)
+        tippe("9999")
+        merke("PIN: zwei verschiedene Eingaben werden abgelehnt", any("waren verschieden" in t for t in texte(ui())))
+    tippe(pin)
+    ok = ok and any("PIN wiederholen" in t for t in texte(ui()))
+    tippe(pin)
+    return ok and warte_auf(enthaelt("PIN entfernen"), 15) is not None
+
+
+def pin_test():
+    app_stopp()
+    app_start()
+    warte_auf(enthaelt(*STARTSEITE), 60)
+    time.sleep(4)
+    alt, _ = speicher()
+    ok = pin_festlegen("4711", erst_falsch=True)
+    bild("17a-pin-festgelegt")
+    klar, hat = speicher()
+    merke("PIN: festgelegt, Zugang nur noch verschlüsselt gespeichert", ok and hat and not klar and bool(alt))
+    einstellungen_zu()
+    taste("HOME", pause=4)
+    app_stopp()
+    funde = [z for t in alt for z in adb("shell", f"run-as {PAKET} grep -rlF {t} . 2>/dev/null").split()]
+    merke("PIN: Zugang steht in keiner Datei der App im Klartext", bool(alt) and not funde, ", ".join(funde)[:200])
+
+    app_start()
+    xml = pin_abfrage()
+    bild("17b-pin-abfrage-nach-start")
+    merke("PIN: Abfrage beim App-Start, keine Inhalte dahinter", xml is not None and not any(w in t for t in texte(xml) for w in STARTSEITE))
+    time.sleep(1)
+    for _ in range(4):  # Zahlenfeld mit OK: Fokus steht auf der 1
+        taste("DPAD_CENTER", pause=0.5)
+    time.sleep(2)
+    merke("PIN: Zahlenfeld mit OK bedienbar, falsche PIN abgelehnt", any("Falsche PIN" in t for t in texte(ui())), "Fokus: " + fokus())
+    tippe("4711")
+    merke("PIN: richtige PIN öffnet das Profil", warte_auf(enthaelt(*STARTSEITE), 60) is not None)
+    time.sleep(4)
+
+    # Profil wechseln: Auswahl mit Schloss, keine Abfrage von selbst
+    zur_kopfleiste("wechseln")
+    taste("DPAD_CENTER", pause=4)
+    xml = warte_auf(enthaelt("Mit PIN geschützt"), 30)
+    bild("17c-profilauswahl-schloss")
+    merke("PIN: Profilauswahl zeigt das Schloss und fragt noch nicht", xml is not None and not any("PIN eingeben" in t for t in texte(xml)),
+          "Fokus: " + fokus(xml or ""))
+    taste("DPAD_CENTER", pause=2)
+    merke("PIN: Abfrage beim Wählen des Profils", pin_abfrage(15) is not None)
+
+    # fünfmal falsch: Sperre, die auch nach einem Neustart der App gilt
+    for _ in range(5):
+        tippe("1234")
+    xml = ui()
+    bild("17d-pin-gesperrt")
+    gesperrt = any("Zu oft falsch" in t for t in texte(xml))
+    app_stopp()
+    app_start()
+    pin_abfrage()
+    time.sleep(1)
+    tippe("4711")
+    danach = any("Zu oft falsch" in t for t in texte(ui()))
+    merke("PIN: nach 5 falschen Eingaben gesperrt, auch nach Neustart", gesperrt and danach, f"{gesperrt}/{danach}")
+    time.sleep(65)
+    tippe("4711")
+    merke("PIN: nach der Wartezeit wieder offen", warte_auf(enthaelt(*STARTSEITE), 60) is not None)
+
+    # kurze Pause: keine Abfrage; über 5 Minuten: Abfrage
+    def oeffnen():
+        adb("shell", "monkey", "-p", PAKET, "-c", "android.intent.category.LEANBACK_LAUNCHER", "1")
+    taste("HOME", pause=20)
+    oeffnen()
+    xml = warte_auf(enthaelt("PIN eingeben", *STARTSEITE), 40)
+    merke("PIN: kurze Pause ohne Abfrage", xml is not None and not any("PIN eingeben" in t for t in texte(xml)))
+    taste("HOME", pause=315)
+    oeffnen()
+    xml = pin_abfrage(40)
+    bild("17e-pin-nach-pause")
+    merke("PIN: Abfrage nach mehr als 5 Minuten Pause", xml is not None and not any(w in t for t in texte(xml) for w in STARTSEITE))
+
+    # PIN vergessen: neu anmelden, danach ist die PIN weg
+    for _ in range(7):
+        if "vergessen" in fokus():
+            break
+        taste("DPAD_DOWN")
+    taste("DPAD_CENTER", pause=3)
+    xml = warte_auf(lambda x: any(re.fullmatch(r"\d{3} \d{3}", t) for t in texte(x)), 60)
+    code = next((t.replace(" ", "") for t in texte(xml or "") if re.fullmatch(r"\d{3} \d{3}", t)), None)
+    if code:
+        api.ruf("POST", f"/QuickConnect/Authorize?code={code}&userId={api.user}")
+        time.sleep(8)
+    da = warte_auf(enthaelt(*STARTSEITE), 90) is not None
+    klar, hat = speicher()
+    merke("PIN vergessen: neu angemeldet, PIN ist weg", bool(code) and da and bool(klar) and not hat)
+
+    # noch einmal festlegen, ändern, entfernen
+    time.sleep(4)
+    ok = pin_festlegen("0815")
+    ok = pin_eintrag("PIN ändern") if ok else False
+    tippe("0815")
+    tippe("2580")
+    tippe("2580")
+    time.sleep(1)
+    entfernt = pin_eintrag("PIN entfernen")
+    tippe("0815")
+    alte_abgelehnt = any("Falsche PIN" in t for t in texte(ui()))
+    tippe("2580")
+    weg = warte_auf(enthaelt("PIN festlegen"), 15) is not None
+    klar, hat = speicher()
+    bild("17f-pin-entfernt")
+    merke("PIN: ändern und entfernen", ok and entfernt and alte_abgelehnt and weg and bool(klar) and not hat,
+          f"ändern {ok}, alte abgelehnt {alte_abgelehnt}, entfernt {weg}")
+    einstellungen_zu()
+    app_stopp()
+    app_start()
+    xml = warte_auf(enthaelt("PIN eingeben", *STARTSEITE), 60)
+    merke("Ohne PIN: App öffnet wie bisher direkt", xml is not None and not any("PIN eingeben" in t for t in texte(xml)))
 
 
 def main():
@@ -1017,6 +1206,8 @@ def main():
     seiten = einstellungen_rundgang()
     merke("Einstellungen: Seiten mit der Fernbedienung geöffnet", len(seiten) >= 8, f"{len(seiten)} Seiten")
 
+    # 17. Profil-PIN
+    pin_test()
 
 
 try:
@@ -1028,7 +1219,7 @@ finally:
     try:
         roh = subprocess.run(["adb", "shell", "run-as", PAKET, "cat", "files/authentication_store.json"],
                              capture_output=True, timeout=20).stdout.decode()
-        for t in set(re.findall(r'"access_token"\s*:\s*"([0-9a-f]{32})"', roh)):
+        for t in PIN_TOKENS | set(re.findall(r'"access_token"\s*:\s*"([0-9a-f]{32})"', roh)):
             api.abmelden(token=t)
             log("TV-Sitzung abgemeldet")
     except Exception as e:

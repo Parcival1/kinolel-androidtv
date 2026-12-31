@@ -33,4 +33,25 @@
     <string name="kinolel_kanal_weiter">Megtekintés folytatása</string>
     <string name="kinolel_kanal_naechstes">Következik</string>
     <string name="kinolel_kanal_neu">Új a KinoLelen</string>
+    <!-- Profil-PIN (Lel 31.12.) -->
+    <string name="kinolel_pin">Profil-PIN-kód</string>
+    <string name="kinolel_pin_erklaerung">Egy 4 számjegyű PIN-kóddal csak az nyithatja meg a profilodat, aki ismeri a kódot. Csak ezen a tévén érvényes.</string>
+    <string name="kinolel_pin_an">Ezt a profilt ezen a tévén PIN-kód védi.</string>
+    <string name="kinolel_pin_festlegen">PIN-kód beállítása</string>
+    <string name="kinolel_pin_aendern">PIN-kód módosítása</string>
+    <string name="kinolel_pin_entfernen">PIN-kód eltávolítása</string>
+    <string name="kinolel_pin_eingeben">Add meg a PIN-kódot</string>
+    <string name="kinolel_pin_alte">Jelenlegi PIN-kód</string>
+    <string name="kinolel_pin_neu">Új PIN-kód</string>
+    <string name="kinolel_pin_neu_text">Válassz 4 számjegyet</string>
+    <string name="kinolel_pin_wiederholen">PIN-kód megerősítése</string>
+    <string name="kinolel_pin_wiederholen_text">Add meg még egyszer ugyanazt a PIN-kódot</string>
+    <string name="kinolel_pin_ungleich">A két kód nem egyezett. Válaszd ki újra a PIN-kódot.</string>
+    <string name="kinolel_pin_falsch">Hibás PIN-kód</string>
+    <string name="kinolel_pin_warten">Túl sok hibás próbálkozás. Várj még %1$d percet.</string>
+    <string name="kinolel_pin_verloren">A PIN-kód már nem ellenőrizhető. Jelentkezz be újra.</string>
+    <string name="kinolel_pin_fehlgeschlagen">Ez nem sikerült. Próbáld újra.</string>
+    <string name="kinolel_pin_vergessen">Elfelejtetted? Jelentkezz be újra</string>
+    <string name="kinolel_pin_loeschen">Számjegy törlése</string>
+    <string name="kinolel_pin_geschuetzt">PIN-kóddal védve</string>
 </resources>

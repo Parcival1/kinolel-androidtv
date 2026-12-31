@@ -1,6 +1,24 @@
 {
  "versionen": [
   {
+   "version": "1.2",
+   "de": [
+    "Du kannst dein Profil jetzt mit einer PIN schützen: Einstellungen → Profil-PIN. Sie gilt nur auf diesem Fernseher.",
+    "PIN vergessen? Melde dich einfach neu an.",
+    "Außerdem Fehlerbehebungen und Verbesserungen."
+   ],
+   "hu": [
+    "Mostantól PIN-kóddal védheted a profilodat: Beállítások → Profil-PIN-kód. Csak ezen a tévén érvényes.",
+    "Elfelejtetted a PIN-kódot? Egyszerűen jelentkezz be újra.",
+    "Emellett hibajavítások és fejlesztések."
+   ],
+   "en": [
+    "You can now protect your profile with a PIN: Settings → Profile PIN. It applies to this TV only.",
+    "Forgot your PIN? Just sign in again.",
+    "Also bug fixes and improvements."
+   ]
+  },
+  {
    "version": "1.1",
    "de": [
     "Bei der Suche ist der eingegebene Text jetzt gut lesbar.",

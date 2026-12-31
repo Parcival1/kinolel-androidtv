@@ -6,6 +6,7 @@ import android.util.AttributeSet
 import android.view.KeyEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -34,8 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.AbstractComposeView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalTextStyle
 import org.jellyfin.androidtv.ui.base.ProfilePicture
@@ -48,7 +56,7 @@ import org.jellyfin.androidtv.util.showIfNotEmpty
 
 @Composable
 fun UserCard(
-	image: @Composable () -> Unit,
+	image: @Composable BoxScope.() -> Unit,
 	name: @Composable () -> Unit,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
@@ -109,6 +117,8 @@ class UserCardView @JvmOverloads constructor(
 ) : AbstractComposeView(context, attrs, defStyleAttr) {
 	var name by mutableStateOf<String?>(null)
 	var image by mutableStateOf<String?>(null)
+	/** KinoLel: Profil mit PIN -> kleines Schloss */
+	var gesperrt by mutableStateOf(false)
 	private var focused by mutableStateOf(false)
 
 	init {
@@ -156,6 +166,21 @@ class UserCardView @JvmOverloads constructor(
 					iconPadding = PaddingValues(24.dp),
 					modifier = Modifier.fillMaxSize()
 				)
+				if (gesperrt) Box(
+					contentAlignment = Alignment.Center,
+					modifier = Modifier
+						.align(Alignment.BottomCenter)
+						.padding(bottom = 6.dp)
+						.size(26.dp)
+						.background(Color(0xE60B0F18), CircleShape),
+				) {
+					Icon(
+						painterResource(R.drawable.ic_kinolel_schloss),
+						contentDescription = stringResource(R.string.kinolel_pin_geschuetzt),
+						modifier = Modifier.size(16.dp),
+						tint = Color.White,
+					)
+				}
 			},
 			name = {
 				Text(
