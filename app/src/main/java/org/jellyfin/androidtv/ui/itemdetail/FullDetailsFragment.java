@@ -344,7 +344,9 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             BaseItemKind.TRAILER,
             BaseItemKind.MUSIC_ARTIST,
             BaseItemKind.PERSON,
-            BaseItemKind.MUSIC_VIDEO
+            BaseItemKind.MUSIC_VIDEO,
+            // KinoLel: Hörbücher (ohne das fehlten Abspielen und Weiterhören)
+            BaseItemKind.AUDIO_BOOK
     };
 
     private static List<BaseItemKind> buttonTypeList = Arrays.asList(buttonTypes);
@@ -437,6 +439,9 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                         firstRow = new InfoItem(
                                 getString(R.string.lbl_seasons),
                                 String.format("%d", Utils.getSafeValue(item.getChildCount(), 0)));
+                    } else if (item.getType() == BaseItemKind.AUDIO_BOOK || item.getType() == BaseItemKind.AUDIO) {
+                        // KinoLel: Ton hat keine Regie
+                        firstRow = new InfoItem();
                     } else {
                         firstRow = new InfoItem(
                                 getString(R.string.lbl_directed_by),

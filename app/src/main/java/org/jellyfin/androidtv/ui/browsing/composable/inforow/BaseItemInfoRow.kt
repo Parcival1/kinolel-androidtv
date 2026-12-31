@@ -69,8 +69,9 @@ fun InfoRowDate(
 		BaseItemKind.SERIES -> item.productionYear?.toString()
 
 		else -> when {
-			item.premiereDate != null -> item.premiereDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-			item.productionYear != null -> item.productionYear?.toString()
+			// KinoLel: Jahr 1 heißt beim Server „kein Datum“ (Hörbücher zeigten 01.01.1)
+			(item.premiereDate?.year ?: 0) > 1 -> item.premiereDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+			(item.productionYear ?: 0) > 1 -> item.productionYear?.toString()
 			else -> null
 		}
 	}

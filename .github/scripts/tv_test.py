@@ -150,6 +150,12 @@ def app_start(extra=()):
     adb("shell", "am", "start", "-W", "-n", START, *extra)
 
 
+def app_start_ruhig():
+    """Starten und den Aufbau abwarten: Liest uiautomator währenddessen, stürzt Android 14 in der Bedienungshilfe ab."""
+    app_start()
+    time.sleep(9)
+
+
 def app_stopp():
     adb("shell", "am", "force-stop", PAKET)
 
@@ -627,7 +633,7 @@ def pin_festlegen(pin, erst_falsch=False):
 
 def pin_test():
     app_stopp()
-    app_start()
+    app_start_ruhig()
     warte_auf(enthaelt(*STARTSEITE), 60)
     time.sleep(4)
     alt, _ = speicher()
@@ -641,7 +647,7 @@ def pin_test():
     funde = [z for t in alt for z in adb("shell", f"run-as {PAKET} grep -rlF {t} . 2>/dev/null").split()]
     merke("PIN: Zugang steht in keiner Datei der App im Klartext", bool(alt) and not funde, ", ".join(funde)[:200])
 
-    app_start()
+    app_start_ruhig()
     xml = pin_abfrage()
     bild("17b-pin-abfrage-nach-start")
     merke("PIN: Abfrage beim App-Start, keine Inhalte dahinter", xml is not None and not any(w in t for t in texte(xml) for w in STARTSEITE))
@@ -671,7 +677,7 @@ def pin_test():
     bild("17d-pin-gesperrt")
     gesperrt = any("Zu oft falsch" in t for t in texte(xml))
     app_stopp()
-    app_start()
+    app_start_ruhig()
     pin_abfrage()
     time.sleep(1)
     tippe("4711")
@@ -728,7 +734,7 @@ def pin_test():
           f"ändern {ok}, alte abgelehnt {alte_abgelehnt}, entfernt {weg}")
     einstellungen_zu()
     app_stopp()
-    app_start()
+    app_start_ruhig()
     xml = warte_auf(enthaelt("PIN eingeben", *STARTSEITE), 60)
     merke("Ohne PIN: App öffnet wie bisher direkt", xml is not None and not any("PIN eingeben" in t for t in texte(xml)))
 
@@ -771,7 +777,7 @@ def hoerbuch_test():
     try:
         stelle_setzen(0)
         app_stopp()
-        app_start()
+        app_start_ruhig()
         warte_auf(enthaelt(*STARTSEITE), 60)
         time.sleep(4)
         oeffnen()
@@ -792,7 +798,7 @@ def hoerbuch_test():
         vorher = gemerkt()
         merke("Hörbuch: Stelle bleibt, wenn die App hart beendet wird", 600 <= vorher < 750, f"{vorher:.0f} s")
         warte(lambda: not spielt(), 60)
-        app_start()
+        app_start_ruhig()
         warte_auf(enthaelt(*STARTSEITE), 60)
         time.sleep(4)
         oeffnen()
@@ -1193,7 +1199,7 @@ def main():
     app_stopp()
     einstellungen_schreiben({"apps_liste": "http://10.0.2.2:8765/apps.json", "neuigkeiten_gesehen": "99.0.0"})
     app_start()
-    time.sleep(4)  # nicht lesen, während der Dialog einblendet (uiautomator + Android 14: Absturz in der Bedienungshilfe)
+    time.sleep(9)  # nicht lesen, während der Dialog einblendet (uiautomator + Android 14: Absturz in der Bedienungshilfe)
     xml = warte_auf(enthaelt("Update verfügbar"), 60, takt=3)
     bild("11-update-hinweis")
     merke("Update-Hinweis (Test-apps.json 9.9.9)", xml is not None and "9.9.9" in " ".join(texte(xml or "")),
