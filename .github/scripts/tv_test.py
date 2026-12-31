@@ -803,6 +803,33 @@ def hoerbuch_test():
         stelle_setzen(0)
 
 
+def sprachwahl_test():
+    """Lel 31.12.: Großeltern müssen vor der Anmeldung auf Ungarisch umstellen können."""
+    def waehle(name):
+        for _ in range(8):  # hoch in die Kopfleiste
+            if fokus() in ("Deutsch", "Magyar", "English"):
+                break
+            taste("DPAD_UP")
+        for richtung in ("DPAD_LEFT", "DPAD_RIGHT"):
+            for _ in range(4):
+                if fokus() == name:
+                    taste("DPAD_CENTER", pause=6)
+                    return True
+                taste(richtung)
+        return False
+
+    xml = warte_auf(enthaelt("Mit Benutzername und Passwort"), 120)
+    da = xml is not None and all(n in texte(xml) for n in ("Deutsch", "Magyar", "English"))
+    merke("Sprachwahl auf der Anmeldeseite sichtbar", da)
+    ok = waehle("Magyar")
+    xml = warte_auf(lambda x: "Magyar" in texte(x) and not any("Mit Benutzername und Passwort" in t for t in texte(x)), 30)
+    bild("01a-anmeldung-ungarisch")
+    merke("Sprachwahl: Anmeldeseite auf Ungarisch", ok and xml is not None and any("felhaszn" in t.lower() for t in texte(xml or "")),
+          " | ".join(texte(xml or ""))[:200])
+    ok = waehle("Deutsch")
+    merke("Sprachwahl: zurück auf Deutsch", ok and warte_auf(enthaelt("Mit Benutzername und Passwort"), 30) is not None)
+
+
 def main():
     adb("wait-for-device")
     log("Gerät: " + adb("shell", "getprop", "ro.product.model").strip() + ", Android "
@@ -813,6 +840,7 @@ def main():
 
     # 1. Anmeldung mit Quick Connect: Code + QR-Code
     app_start()
+    sprachwahl_test()
     xml = warte_auf(lambda x: any(re.fullmatch(r"\d{3} \d{3}", t) for t in texte(x)), 120)
     bild("01-anmeldung-quickconnect")
     code = next((t.replace(" ", "") for t in texte(xml or "") if re.fullmatch(r"\d{3} \d{3}", t)), None)
@@ -869,6 +897,10 @@ def main():
     merke("Startseite: Zeilen Weiter ansehen / Als Nächstes", all(w in zeilen for w in erwartet),
           ", ".join(zeilen) + ("" if angefangen else " (Konto hat nichts angefangen -> ohne „Weiter ansehen“)"))
     merke("Startseite: Fokus erkennbar", bool(fokus(xml)), fokus(xml))
+
+    wahl = ((api.ruf("GET", anzeige_pfad()) or {}).get("CustomPrefs") or {}).get("kl-sprache")
+    merke("Sprachwahl vor der Anmeldung steht danach im Konto", wahl == "de", str(wahl))
+    sprache_konto(None)
 
     # 3. Kopfleiste: Wünsche und Hilfe nur mit dem Steuerkreuz
     # (Hilfe gibt es am Fernseher nicht mehr – Lel 24.10.)

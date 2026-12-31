@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.browsing
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
@@ -54,6 +55,9 @@ class MainActivity : FragmentActivity() {
 	private val kinolelApi by inject<ApiClient>()
 	private val profilSperre by inject<ProfilSperre>()
 	private val mediaManager by inject<MediaManager>()
+
+	// KinoLel: gewählte Sprache auch vor Android 13
+	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Sprache.fuerActivity(newBase))
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()

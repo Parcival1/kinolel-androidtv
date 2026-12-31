@@ -1,10 +1,12 @@
 package org.jellyfin.androidtv.ui.settings.screen
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.kinolel.sprachDialog
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
@@ -17,6 +19,7 @@ import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 @Composable
 fun SettingsMainScreen() {
 	val router = LocalRouter.current
+	val activity = LocalActivity.current
 
 	SettingsColumn {
 		item {
@@ -42,6 +45,15 @@ fun SettingsMainScreen() {
 				headingContent = { Text(stringResource(R.string.kinolel_pin)) },
 				onClick = { router.push(Routes.PROFIL_PIN) },
 				modifier = Modifier.focusKey(Routes.PROFIL_PIN),
+			)
+		}
+
+		if (activity != null) item {
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_abc), contentDescription = null) },
+				headingContent = { Text("Sprache · Nyelv · Language") },
+				onClick = { sprachDialog(activity) },
+				modifier = Modifier.focusKey("kinolel_sprache"),
 			)
 		}
 

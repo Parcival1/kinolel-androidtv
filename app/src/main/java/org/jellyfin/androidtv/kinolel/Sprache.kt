@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.kinolel
 
+import android.app.Activity
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
@@ -26,8 +27,46 @@ import java.util.Locale
  */
 object Sprache {
 	private const val GEMERKT = "konto_sprache"
+	private const val GEWAEHLT = "sprache_gewaehlt"
 	private const val FRIST_MS = 5_000L
 	private val erlaubt = setOf("de", "hu", "en")
+
+	/** Zur Auswahl, jede in ihrer eigenen Sprache */
+	val AUSWAHL = listOf("de" to "Deutsch", "hu" to "Magyar", "en" to "English")
+
+	/**
+	 * Bewusst gewählt – vor der Anmeldung oder in den Einstellungen (Lel 31.12.2026: „… meine Großeltern … haben keine
+	 * Möglichkeit auf Ungarisch umzuschalten“). Gilt sofort; beim nächsten geöffneten Profil wird sie wie auf kinolel.de
+	 * die Sprache des Kontos (siehe [ausKonto]).
+	 */
+	fun waehlen(activity: Activity, sprache: String) {
+		if (sprache !in erlaubt) return
+		activity.getSharedPreferences(Marke.EINSTELLUNGEN, Context.MODE_PRIVATE).edit()
+			.putString(GEMERKT, sprache)
+			.putBoolean(GEWAEHLT, true)
+			.apply()
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			// Android baut die Activity selbst neu auf
+			activity.getSystemService(LocaleManager::class.java)?.applicationLocales = LocaleList.forLanguageTags(sprache)
+		} else activity.recreate()
+	}
+
+	/** Vor Android 13 kennt das System keine App-Sprache: Activities bekommen sie über ihren Kontext. */
+	fun fuerActivity(basis: Context): Context =
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || gemerkt(basis) == null) basis else kontext(basis)
+
+	/** Wahl ins Konto schreiben, übrige Anzeige-Einstellungen unverändert. */
+	private suspend fun insKonto(context: Context, api: ApiClient, sprache: String): Boolean = runCatching {
+		withContext(Dispatchers.IO) {
+			val alt = api.displayPreferencesApi.getDisplayPreferences(displayPreferencesId = "usersettings", client = "emby").content
+			if (alt.customPrefs["kl-sprache"] != sprache) api.displayPreferencesApi.updateDisplayPreferences(
+				displayPreferencesId = "usersettings",
+				client = "emby",
+				data = alt.copy(customPrefs = alt.customPrefs + ("kl-sprache" to sprache)),
+			)
+		}
+		context.getSharedPreferences(Marke.EINSTELLUNGEN, Context.MODE_PRIVATE).edit().remove(GEWAEHLT).apply()
+	}.onFailure { Timber.w(it, "KinoLel: Sprache nicht ins Konto geschrieben") }.isSuccess
 
 	/** Zuletzt beim Konto gelesene Sprache (null: im Konto keine gewählt bzw. noch nicht angemeldet) */
 	fun gemerkt(context: Context): String? =
@@ -38,6 +77,14 @@ object Sprache {
 	 * true: Die App-Sprache wurde gerade umgestellt – Android baut die Activity neu auf, Meldungen erst danach zeigen.
 	 */
 	suspend fun ausKonto(context: Context, api: ApiClient): Boolean {
+		val einstellungen = context.getSharedPreferences(Marke.EINSTELLUNGEN, Context.MODE_PRIVATE)
+		if (einstellungen.getBoolean(GEWAEHLT, false)) {
+			// Gerade bewusst gewählt: Die Wahl gilt, auch wenn das Konto noch eine andere Sprache hat
+			gemerkt(context)?.let { gewaehlt ->
+				withTimeoutOrNull(FRIST_MS) { insKonto(context, api, gewaehlt) }
+				return false
+			}
+		}
 		val gelesen = withTimeoutOrNull(FRIST_MS) {
 			runCatching {
 				withContext(Dispatchers.IO) {
@@ -50,7 +97,12 @@ object Sprache {
 		if (gelesen == null || gelesen.isFailure) return false
 		context.getSharedPreferences(Marke.EINSTELLUNGEN, Context.MODE_PRIVATE).edit().putString(GEMERKT, wunsch).apply()
 
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || wunsch == null) return false
+		if (wunsch == null) return false
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+			if (geraet(context) == wunsch) return false
+			(context as? Activity)?.recreate() ?: return false
+			return true
+		}
 		val verwaltung = context.getSystemService(LocaleManager::class.java) ?: return false
 		val aktuell = verwaltung.applicationLocales
 		return when {

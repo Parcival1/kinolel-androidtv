@@ -4,14 +4,20 @@
    "version": "1.3",
    "de": [
     "Hörbücher laufen jetzt wie Musik: mit Cover, Kapiteln und Weiterhören an der letzten Stelle.",
+    "Musik und Hörbücher haben jetzt einen Knopf „Wiedergabe beenden“.",
+    "Die Sprache lässt sich schon vor der Anmeldung wählen: Deutsch, Magyar oder English.",
     "Außerdem Fehlerbehebungen und Verbesserungen."
    ],
    "hu": [
     "A hangoskönyvek mostantól úgy szólnak, mint a zene: borítóval, fejezetekkel, és onnan folytatod, ahol abbahagytad.",
+    "A zenéhez és a hangoskönyvekhez lett egy „Lejátszás befejezése” gomb.",
+    "A nyelv már bejelentkezés előtt kiválasztható: Deutsch, Magyar vagy English.",
     "Emellett hibajavítások és fejlesztések."
    ],
    "en": [
     "Audiobooks now play like music: with cover, chapters, and they resume where you left off.",
+    "Music and audiobooks now have a “Stop playback” button.",
+    "You can choose the language before signing in: Deutsch, Magyar or English.",
     "Also bug fixes and improvements."
    ]
   },

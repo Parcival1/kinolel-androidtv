@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.startup
 
 import android.Manifest
 import android.app.SearchManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -47,6 +48,7 @@ import org.jellyfin.androidtv.kinolel.Marke
 import org.jellyfin.androidtv.kinolel.PinEingabe
 import org.jellyfin.androidtv.kinolel.PinEingabeAnzeige
 import org.jellyfin.androidtv.kinolel.ProfilSperre
+import org.jellyfin.androidtv.kinolel.Sprache
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.startup.fragment.UserLoginFragment
 import org.jellyfin.androidtv.ui.startup.fragment.ServerFragment
@@ -96,6 +98,9 @@ class StartupActivity : FragmentActivity() {
 			onPermissionsGranted()
 		}
 	}
+
+	// KinoLel: gewählte Sprache auch vor Android 13
+	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Sprache.fuerActivity(newBase))
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()

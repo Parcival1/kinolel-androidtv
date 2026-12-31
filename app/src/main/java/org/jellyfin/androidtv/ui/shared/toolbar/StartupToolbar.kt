@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.kinolel.SprachWahl
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.button.IconButton
 import org.jellyfin.androidtv.ui.navigation.ProvideRouter
@@ -29,6 +30,8 @@ fun StartupToolbar(
 	var settingsVisible by remember { mutableStateOf(false) }
 
 	Toolbar(
+		// KinoLel (Lel 31.12.): Sprache schon vor der Anmeldung wählbar
+		center = { SprachWahl() },
 		end = {
 			ToolbarButtons {
 				if (openHelp != null) {
