@@ -203,8 +203,12 @@ class Api:
             log(f"Abmelden: {e}")
 
     def tv_sitzung(self):
-        for s in self.ruf("GET", "/Sessions?activeWithinSeconds=600") or []:
-            if s.get("UserId") == self.user and (s.get("Client") or "").startswith("KinoLel TV ("):
+        alle = self.ruf("GET", "/Sessions?activeWithinSeconds=600") or []
+        # Der Rundgang läuft gleichzeitig mit demselben Konto auf einem zweiten Rechner -> nur Sitzungen dieses Rechners
+        hier = next((s.get("RemoteEndPoint") for s in alle if s.get("DeviceId") == self.geraet), None)
+        for s in alle:
+            if (s.get("UserId") == self.user and (s.get("Client") or "").startswith("KinoLel TV (")
+                    and (hier is None or s.get("RemoteEndPoint") == hier)):
                 return s
         return None
 
