@@ -54,4 +54,5 @@
     <string name="kinolel_pin_vergessen">Elfelejtetted? Jelentkezz be újra</string>
     <string name="kinolel_pin_loeschen">Számjegy törlése</string>
     <string name="kinolel_pin_geschuetzt">PIN-kóddal védve</string>
+    <string name="kinolel_wiedergabe_beenden">Lejátszás befejezése</string>
 </resources>

@@ -184,6 +184,14 @@
                         android:layout_height="28sp"
                         android:src="@drawable/ic_next" />
 
+                    <!-- KinoLel: Wiedergabe beenden (Lel 31.12.) -->
+                    <ImageButton
+                        android:id="@+id/stoppBtn"
+                        style="@style/Button.Icon"
+                        android:layout_width="28sp"
+                        android:layout_height="28sp"
+                        android:src="@drawable/ic_kinolel_stopp" />
+
                     <ImageButton
                         android:id="@+id/repeatBtn"
                         style="@style/Button.Icon"

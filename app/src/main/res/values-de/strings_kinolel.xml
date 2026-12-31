@@ -54,4 +54,5 @@
     <string name="kinolel_pin_vergessen">PIN vergessen? Neu anmelden</string>
     <string name="kinolel_pin_loeschen">Ziffer löschen</string>
     <string name="kinolel_pin_geschuetzt">Mit PIN geschützt</string>
+    <string name="kinolel_wiedergabe_beenden">Wiedergabe beenden</string>
 </resources>

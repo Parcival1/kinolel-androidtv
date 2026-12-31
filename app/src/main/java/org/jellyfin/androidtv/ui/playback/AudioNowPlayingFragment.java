@@ -159,6 +159,11 @@ public class AudioNowPlayingFragment extends Fragment {
         });
         mNextButton.setOnFocusChangeListener(mainAreaFocusListener);
 
+        // KinoLel (Lel 31.12.: „… finde keine Option dafür, die Wiedergabe des Hörbuches abzubrechen“)
+        binding.stoppBtn.setContentDescription(getString(R.string.kinolel_wiedergabe_beenden));
+        binding.stoppBtn.setOnClickListener(v -> mediaManager.getValue().clearAudioQueue());
+        binding.stoppBtn.setOnFocusChangeListener(mainAreaFocusListener);
+
         mRepeatButton = binding.repeatBtn;
         mRepeatButton.setContentDescription(getString(R.string.lbl_repeat));
         mRepeatButton.setOnClickListener(new View.OnClickListener() {

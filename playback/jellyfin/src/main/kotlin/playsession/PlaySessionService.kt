@@ -56,6 +56,8 @@ class PlaySessionService(
 			var takt = 0
 			while (isActive) {
 				delay(1.seconds)
+				// In der Pause beendet: Der Player meldet dann kein Stoppen mehr
+				if (hoerbuch != null && manager.queue.entry.value == null) sendStreamStop()
 				if (state.playState.value != PlayState.PLAYING) continue
 				if (!hoerbuchMerken()) continue
 				if (++takt % MELDETAKT_S == 0) sendStreamUpdate()
