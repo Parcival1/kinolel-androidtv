@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.home
 
 import org.jellyfin.androidtv.kinolel.KinoLelStartseite
+import org.jellyfin.androidtv.kinolel.ServerVerbindung
 import android.os.SystemClock
 import android.os.Bundle
 import android.view.KeyEvent
@@ -190,6 +191,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 		lifecycleScope.launch {
 			lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+				ServerVerbindung.warte()
 				api.webSocket.subscribe<UserDataChangedMessage>()
 					.onEach { refreshRows(force = true, delayed = false) }
 					.launchIn(this)

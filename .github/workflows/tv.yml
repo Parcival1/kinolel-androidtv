@@ -95,8 +95,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$SIGNIERT" != "1" ]; then echo "::error::Ohne Signierschlüssel kein Release"; exit 1; fi
-          gh release create "$GITHUB_REF_NAME" "build/kinolel/KinoLel-TV-$JELLYFIN_VERSION.apk" \
-            --draft --title "KinoLel TV $GITHUB_REF_NAME" --notes-file TESTANLEITUNG.md
+          # Lief der Test beim ersten Mal nicht durch, gibt es schon einen Entwurf: dessen APK ersetzen statt einen zweiten anlegen
+          ENTWURF=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$ENTWURF" = "true" ]; then
+            gh release upload "$GITHUB_REF_NAME" "build/kinolel/KinoLel-TV-$JELLYFIN_VERSION.apk" --clobber
+          elif [ "$ENTWURF" = "false" ]; then
+            echo "::error::$GITHUB_REF_NAME ist schon veröffentlicht"; exit 1
+          else
+            gh release create "$GITHUB_REF_NAME" "build/kinolel/KinoLel-TV-$JELLYFIN_VERSION.apk" \
+              --draft --title "KinoLel TV $GITHUB_REF_NAME" --notes-file TESTANLEITUNG.md
+          fi
 
   tvtest:
     name: Test im Android-TV-Emulator (nur Fernbedienung, ${{ matrix.teil }})
