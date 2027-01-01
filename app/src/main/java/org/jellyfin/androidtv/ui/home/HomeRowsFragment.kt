@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.home
 
-import org.jellyfin.sdk.api.client.extensions.liveTvApi
 import org.jellyfin.androidtv.kinolel.KinoLelStartseite
 import android.os.SystemClock
 import android.os.Bundle
@@ -90,10 +89,6 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	@Volatile
 	private var kinolelReihenAngelegt = false
 
-	private suspend fun kinolelLiveTvSender(): Boolean = runCatching {
-		api.liveTvApi.getLiveTvChannels(limit = 1).content.items.isNotEmpty()
-	}.onFailure { Timber.w(it, "KinoLel: Live-TV-Sender nicht abfragbar") }.getOrDefault(false)
-
 	// Special rows
 	private val notificationsRow by lazy { NotificationsHomeFragmentRow(lifecycleScope, notificationsRepository) }
 	private val nowPlaying by lazy { HomeFragmentNowPlayingRow(lifecycleScope, playbackManager, mediaManager) }
@@ -121,7 +116,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 		}
 
 		lifecycleScope.launch(Dispatchers.IO) {
-			val currentUser = withTimeout(30.seconds) {
+			withTimeout(30.seconds) {
 				userRepository.currentUser.filterNotNull().first()
 			}
 
@@ -144,12 +139,8 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				HomeSectionType.RESUME_BOOK -> Unit // Books are not (yet) supported
 				HomeSectionType.ACTIVE_RECORDINGS -> rows.add(helper.loadLatestLiveTvRecordings())
 				HomeSectionType.NEXT_UP -> rows.add(helper.loadNextUp())
-				// KinoLel: Live-TV nur, wenn es Sender gibt – sonst blitzten die Live-TV-Knöpfe und eine leere Zeile
-				// „Läuft gerade“ beim Öffnen kurz auf (Lel 25.10.)
-				HomeSectionType.LIVE_TV -> if (currentUser.policy?.enableLiveTvAccess == true && kinolelLiveTvSender()) {
-					rows.add(HomeFragmentLiveTVRow(requireActivity(), userRepository))
-					rows.add(helper.loadOnNow())
-				}
+				// KinoLel: Live-TV steht als Karte bei den Medienbibliotheken, wie in der Samsung-App (Lel 01.01.2027)
+				HomeSectionType.LIVE_TV -> Unit
 
 				HomeSectionType.NONE -> Unit
 			}

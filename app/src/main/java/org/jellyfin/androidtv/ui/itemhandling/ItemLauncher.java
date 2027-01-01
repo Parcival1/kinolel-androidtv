@@ -58,8 +58,9 @@ public class ItemLauncher {
 
                 if (!enableSmartScreen) return Destinations.INSTANCE.libraryBrowser(baseItem, null);
                 else return Destinations.INSTANCE.librarySmartScreen(baseItem);
-            case MUSIC:
             case LIVETV:
+                return Destinations.INSTANCE.getLiveSeite();
+            case MUSIC:
                 return Destinations.INSTANCE.librarySmartScreen(baseItem);
             default:
                 return Destinations.INSTANCE.libraryBrowser(baseItem, null);

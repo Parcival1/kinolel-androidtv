@@ -44,6 +44,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.kinolel.KinoLelKnopf
 import org.jellyfin.androidtv.kinolel.KinoLelMeldung
 import org.jellyfin.androidtv.kinolel.KinoLelMeldungen
+import org.jellyfin.androidtv.kinolel.LiveTv
 import org.jellyfin.androidtv.kinolel.Marke
 import org.jellyfin.androidtv.kinolel.inKinoLelSprache
 import timber.log.Timber
@@ -201,6 +202,9 @@ class SocketHandler(
 				Timber.i("Ignoring PlayStateMessage: should be handled by PlaySessionSocketService")
 				return@withContext
 			}
+
+			// KinoLel: laufender Live-Player
+			LiveTv.fernsteuerung != null -> message.data?.command?.let { LiveTv.fernsteuerung?.invoke(it) }
 
 			// PlaybackController
 			else -> {

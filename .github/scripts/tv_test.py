@@ -828,6 +828,95 @@ def hoerbuch_test():
         stelle_setzen(0)
 
 
+# --- Live-TV (Lel 01.01.2027: testen und an die Samsung-App angleichen) ---------------------------------------------
+def live_test():
+    sender = sorted((api.ruf("GET", f"/LiveTv/Channels?userId={api.user}") or {}).get("Items", []), key=lambda s: int(s.get("ChannelNumber") or 0))
+    bib = next((v for v in (api.ruf("GET", f"/UserViews?userId={api.user}") or {}).get("Items", []) if v.get("CollectionType") == "livetv"), None)
+    if not sender or not bib:
+        merke("Live-TV: Testkonto sieht Sender", False, f"{len(sender)} Sender")
+        return
+
+    def laeuft():
+        return (((api.tv_sitzung() or {}).get("NowPlayingItem")) or {}).get("Name")
+
+    def warte(bedingung, sekunden=50):
+        ende = time.time() + sekunden
+        while time.time() < ende:
+            if bedingung():
+                return True
+            time.sleep(1.5)
+        return False
+
+    def bewegt(name):
+        """Läuft wirklich ein Bild? Zwei Aufnahmen der Bildmitte vergleichen (dort liegt nie die Leiste)."""
+        from PIL import Image, ImageChops, ImageStat
+        werte = []
+        for n in range(5):
+            bilder = []
+            for teil in ("a", "b"):
+                bild(f"{name}-{teil}")
+                bilder.append(Image.open(os.path.join(AUS, f"{name}-{teil}.png")).convert("L").crop((300, 350, 1620, 700)))
+                time.sleep(2)
+            werte.append((round(ImageStat.Stat(ImageChops.difference(*bilder)).mean[0], 2), round(ImageStat.Stat(bilder[1]).stddev[0], 1)))
+            if werte[-1][0] > 0.3 and werte[-1][1] > 3:
+                return True, werte
+        return False, werte
+
+    app_start(("--es", "ItemId", bib["Id"], "--ez", "ItemIsUserView", "true"))
+    xml = warte_auf(lambda x: any(t.startswith("1 " + sender[0]["Name"]) for t in texte(x)), 40)
+    time.sleep(3)
+    bild("20a-live-senderseite")
+    xml = ui()
+    kacheln = [t for t in texte(xml) if re.match(r"\d+ .+, .+", t)]
+    merke("Live-TV: Senderseite mit laufenden Sendungen", len(kacheln) >= 8 and not any("Programm nicht bekannt" in t for t in kacheln), " | ".join(kacheln)[:300])
+    merke("Live-TV: Fokus auf dem ersten Sender", fokus(xml).startswith("1 " + sender[0]["Name"]), fokus(xml))
+    taste("DPAD_CENTER", pause=1)
+    beginn = time.time()
+    ok = warte(lambda: laeuft() == sender[0]["Name"])
+    merke("Live-TV: Sender startet", ok, f"{laeuft()} nach {time.time() - beginn:.0f} s")
+    merke("Live-TV: Bild läuft", *bewegt("20b-live-laeuft"))
+    taste("DPAD_UP", pause=1)
+    bild("20c-live-umschalten")
+    merke("Live-TV: hoch = nächster Sender", warte(lambda: laeuft() == sender[1]["Name"]), str(laeuft()))
+    merke("Live-TV: Bild läuft nach dem Umschalten", *bewegt("20d-live-zweiter"))
+    taste("DPAD_DOWN", pause=1)
+    merke("Live-TV: runter = voriger Sender", warte(lambda: laeuft() == sender[0]["Name"]), str(laeuft()))
+    for _ in range(3):  # schnell durchschalten: nur der letzte bleibt
+        taste("DPAD_UP", pause=0.2)
+    merke("Live-TV: dreimal schnell umschalten", warte(lambda: laeuft() == sender[3]["Name"]), str(laeuft()))
+    time.sleep(12)
+    strom = [s for s in (api.ruf("GET", "/Sessions?activeWithinSeconds=60") or []) if s.get("UserId") == api.user and s.get("NowPlayingItem")]
+    merke("Live-TV: nur ein Stream offen", len(strom) == 1, f"{len(strom)}")
+    bild("20e-live-ohne-leiste")
+    taste("DPAD_CENTER", pause=1)
+    bild("20f-live-leiste")
+    taste("BACK", pause=3)
+    merke("Live-TV: Zurück blendet erst die Leiste aus", laeuft() == sender[3]["Name"], str(laeuft()))
+    bild("20g-live-nach-zurueck")
+    taste("BACK", pause=3)
+    weg = warte(lambda: not laeuft(), 20)
+    xml = warte_auf(lambda x: fokus(x).startswith(f"{sender[3]['ChannelNumber']} "), 20)
+    bild("20h-live-zurueck-senderseite")
+    merke("Live-TV: Zurück beendet, Fokus auf dem zuletzt gesehenen Sender", weg and xml is not None, fokus())
+    # Fernsteuerung vom Server
+    sid = (api.tv_sitzung() or {}).get("Id")
+    api.befehl(sid, f"Playing?playCommand=PlayNow&itemIds={sender[1]['Id']}")
+    merke("Live-TV: Start aus der Ferne", warte(lambda: laeuft() == sender[1]["Name"]), str(laeuft()))
+    # Home-Taste: nichts läuft im Hintergrund weiter; beim Zurückkommen wieder live
+    taste("HOME", pause=3)
+    merke("Live-TV: Home-Taste beendet den Stream", warte(lambda: not laeuft(), 20), str(laeuft()))
+    adb("shell", "monkey", "-p", PAKET, "-c", "android.intent.category.LEANBACK_LAUNCHER", "1")
+    time.sleep(15)
+    log(f"Live-TV: nach Home und Wiederöffnen läuft {laeuft()}")
+    bild("20i-live-nach-home")
+    if not laeuft():
+        merke("Live-TV: Wiederöffnen nach Home zeigt Inhalte", warte_auf(enthaelt(*STARTSEITE), 40) is not None)
+        api.befehl((api.tv_sitzung() or {}).get("Id"), f"Playing?playCommand=PlayNow&itemIds={sender[2]['Id']}")
+        merke("Live-TV: danach wieder Live-TV", warte(lambda: laeuft() == sender[2]["Name"]), str(laeuft()))
+    api.befehl((api.tv_sitzung() or {}).get("Id"), "Playing/Stop")
+    merke("Live-TV: Stopp aus der Ferne", warte(lambda: not laeuft(), 20), str(laeuft()))
+
+
 def sprachwahl_test():
     """Lel 31.12.: Großeltern müssen vor der Anmeldung auf Ungarisch umstellen können."""
     def waehle(name):
@@ -1358,8 +1447,12 @@ def main():
     #     Menüelemente … Der Ladescreen muss also noch verlängert werden.“)
     startvideo()
     xml = warte_auf(enthaelt("Als Nächstes", "Weiter ansehen", "Kürzlich", "Medienbibliotheken"), 40, takt=3)
-    merke("Startseite ohne Live-TV-Abschnitt (Server ohne Sender)", xml is not None
-          and not any(w in t for t in texte(xml) for w in ("Live-TV", "Läuft gerade")))
+    # „Live-TV“ allein ist die Karte bei den Medienbibliotheken
+    merke("Startseite ohne Live-TV-Abschnitt", xml is not None
+          and not any(w in t for t in texte(xml) for w in ("Läuft gerade", "Aktuelles Fernsehprogramm", "Fernsehaufnahmen")))
+
+    # 16. Live-TV
+    live_test()
 
     # 17a. Hörbuch
     hoerbuch_test()

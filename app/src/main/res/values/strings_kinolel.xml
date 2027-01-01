@@ -57,4 +57,7 @@
     <string name="kinolel_pin_loeschen">Delete digit</string>
     <string name="kinolel_pin_geschuetzt">Protected with PIN</string>
     <string name="kinolel_wiedergabe_beenden">Stop playback</string>
+    <string name="kinolel_live_leer">No channels available right now.</string>
+    <string name="kinolel_live_ohne">No programme information</string>
+    <string name="kinolel_live_hilfe">Up and down: change channel · Back: exit</string>
 </resources>

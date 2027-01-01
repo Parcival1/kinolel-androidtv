@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.ui.navigation
 
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.kinolel.KinoLelSeiteFragment
+import org.jellyfin.androidtv.kinolel.LiveSeiteFragment
+import org.jellyfin.androidtv.kinolel.LiveSpielerFragment
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.ui.browsing.BrowseGridFragment
 import org.jellyfin.androidtv.ui.browsing.BrowseRecordingsFragment
@@ -115,6 +117,11 @@ object Destinations {
 	}
 
 	// Live TV
+	// KinoLel: eigene Senderseite und eigener Player wie in der Samsung-App (Lel 01.01.2027)
+	val liveSeite = fragmentDestination<LiveSeiteFragment>()
+	fun liveSpieler(sender: UUID) = fragmentDestination<LiveSpielerFragment> {
+		putString(LiveSpielerFragment.ARG_SENDER, sender.toString())
+	}
 	val liveTvGuide = fragmentDestination<LiveTvGuideFragment>()
 	val liveTvSchedule = fragmentDestination<BrowseScheduleFragment>()
 	val liveTvRecordings = fragmentDestination<BrowseRecordingsFragment>()

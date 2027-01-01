@@ -47,7 +47,12 @@ class PlaybackLauncher(
 	) {
 		val isAudio = items.any { it.mediaType == MediaType.AUDIO }
 
-		if (isAudio) {
+		// KinoLel: Sender laufen im eigenen Live-Player
+		val sender = items.singleOrNull()?.takeIf { it.type == BaseItemKind.TV_CHANNEL || it.type == BaseItemKind.LIVE_TV_CHANNEL }
+
+		if (sender != null) {
+			navigationRepository.navigate(Destinations.liveSpieler(sender.id), replace)
+		} else if (isAudio) {
 			// KinoLel: Hörbuch an der gemerkten Stelle weiterhören, Musik beginnt immer von vorn
 			val start = when {
 				Hoerbuch.ist(items.getOrNull(itemsPosition)) -> (position ?: 0).coerceAtLeast(0).milliseconds

@@ -57,4 +57,7 @@
     <string name="kinolel_pin_loeschen">Számjegy törlése</string>
     <string name="kinolel_pin_geschuetzt">PIN-kóddal védve</string>
     <string name="kinolel_wiedergabe_beenden">Lejátszás befejezése</string>
+    <string name="kinolel_live_leer">Jelenleg nincs elérhető csatorna.</string>
+    <string name="kinolel_live_ohne">Nincs műsorinformáció</string>
+    <string name="kinolel_live_hilfe">Fel és le: csatornaváltás · Vissza: kilépés</string>
 </resources>

@@ -57,4 +57,7 @@
     <string name="kinolel_pin_loeschen">Ziffer löschen</string>
     <string name="kinolel_pin_geschuetzt">Mit PIN geschützt</string>
     <string name="kinolel_wiedergabe_beenden">Wiedergabe beenden</string>
+    <string name="kinolel_live_leer">Gerade sind keine Sender da.</string>
+    <string name="kinolel_live_ohne">Programm nicht bekannt</string>
+    <string name="kinolel_live_hilfe">Hoch und runter: Sender wechseln · Zurück: beenden</string>
 </resources>

@@ -1,6 +1,24 @@
 {
  "versionen": [
   {
+   "version": "1.4",
+   "de": [
+    "Neu: Live-TV. Auf der Startseite bei den Medienbibliotheken „Live-TV“ öffnen und einen Sender auswählen.",
+    "Mit hoch und runter wechselst du den Sender.",
+    "Die Medienbibliotheken stehen auf der Startseite jetzt ganz oben."
+   ],
+   "hu": [
+    "Új: élő TV. A kezdőképernyőn a médiakönyvtáraknál nyisd meg az „Élő TV”-t, és válassz csatornát.",
+    "A fel és le gombbal válthatsz csatornát.",
+    "A médiakönyvtárak mostantól a kezdőképernyő tetején vannak."
+   ],
+   "en": [
+    "New: live TV. Open “Live TV” among the media libraries on the home screen and pick a channel.",
+    "Press up and down to change the channel.",
+    "The media libraries are now at the top of the home screen."
+   ]
+  },
+  {
    "version": "1.3",
    "de": [
     "Beim Aktualisieren siehst du jetzt, wie viel Megabyte schon geladen sind."
