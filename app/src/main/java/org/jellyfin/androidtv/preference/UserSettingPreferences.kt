@@ -17,12 +17,12 @@ class UserSettingPreferences(
 		val skipBackLength = intPreference("skipBackLength", 10_000)
 		val skipForwardLength = intPreference("skipForwardLength", 30_000)
 
-		// KinoLel: Startseite wie im Web – „Weiter ansehen“ und „Als Nächstes“ getrennt, dann „Zuletzt hinzugefügt“
-		// je Bibliothek, dann die Bibliotheksübersicht (Live-TV, Musik und Bücher gibt es bei KinoLel nicht)
-		val homesection0 = enumPreference("homesection0", HomeSectionType.RESUME)
-		val homesection1 = enumPreference("homesection1", HomeSectionType.NEXT_UP)
-		val homesection2 = enumPreference("homesection2", HomeSectionType.LATEST_MEDIA)
-		val homesection3 = enumPreference("homesection3", HomeSectionType.LIBRARY_TILES_SMALL)
+		// KinoLel: Medienbibliotheken immer ganz oben (Lel 01.01.2027), dann „Weiter ansehen“, „Als Nächstes“ und „Zuletzt hinzugefügt“
+		// je Bibliothek
+		val homesection0 = enumPreference("homesection0", HomeSectionType.LIBRARY_TILES_SMALL)
+		val homesection1 = enumPreference("homesection1", HomeSectionType.RESUME)
+		val homesection2 = enumPreference("homesection2", HomeSectionType.NEXT_UP)
+		val homesection3 = enumPreference("homesection3", HomeSectionType.LATEST_MEDIA)
 		val homesection4 = enumPreference("homesection4", HomeSectionType.NONE)
 		val homesection5 = enumPreference("homesection5", HomeSectionType.NONE)
 		val homesection6 = enumPreference("homesection6", HomeSectionType.NONE)
