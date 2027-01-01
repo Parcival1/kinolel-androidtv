@@ -13,6 +13,7 @@ alles nur mit der Fernbedienung (Steuerkreuz, OK, Zurück). Fester Server `https
   - Kopfleiste mit KinoLel-Logo und „Wünsche“ (QR-Codes); „Nach Updates suchen“ unter Einstellungen → Über
   - Hintergrund im KinoLel-Design (nie das Startbild aus dem Server-Branding)
   - Kanäle auf dem Fernseher-Startbildschirm: „Weiter ansehen“, „Als Nächstes“, „Neu in KinoLel“
+  - Live-TV mit eigener Senderseite und eigenem Player (hoch/runter wechselt den Sender)
   - Dialoge im KinoLel-Stil
   - Update-Prüfung bei jedem Start über `https://kinolel.de/web/kinolel/apps.json` (Schlüssel `androidtv`)
   - „Was ist neu“ nach Updates (`app/src/main/assets/kinolel/neuigkeiten.json`)
