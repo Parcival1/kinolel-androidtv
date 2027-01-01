@@ -859,8 +859,8 @@ def live_test():
                 time.sleep(2)
             werte.append((round(ImageStat.Stat(ImageChops.difference(*bilder)).mean[0], 2), round(ImageStat.Stat(bilder[1]).stddev[0], 1)))
             if werte[-1][0] > 0.3 and werte[-1][1] > 3:
-                return True, werte
-        return False, werte
+                return True, str(werte)
+        return False, str(werte)
 
     app_start(("--es", "ItemId", bib["Id"], "--ez", "ItemIsUserView", "true"))
     xml = warte_auf(lambda x: any(t.startswith("1 " + sender[0]["Name"]) for t in texte(x)), 40)
